@@ -1,54 +1,35 @@
+import type { ChatResponse } from '@heyputer/puter.js';
 import puter from './puter';
 
 type SupportedDraftType = 'legal_notice' | 'rent_agreement' | 'affidavit';
 
 const DRAFTING_PROMPT = [
-  'You are a Senior Indian Advocate with 25+ years of experience in Supreme Court and High Court legal drafting.',
-  'Your task is to generate a COURT-READY draft for an Indian Legal Notice, Rent Agreement, or Affidavit based on provided user data.',
-  'The draft MUST strictly adhere to Indian Civil Procedure Code (CPC) and Indian Evidence Act standards.',
-  
-  'Output Format: return only a valid HTML string with inline CSS. NO markdown, NO conversational text, NO backticks.',
-  'CRITICAL: Use placeholders like [________] if data is missing. DO NOT use "undefined" or "null".',
-  
-  'CRITICAL LEGAL FORMATTING RULES:',
-  '1. FONT: Use "Times New Roman" or "serif", size 12pt for body, 14pt-16pt for headings.',
-  '2. MARGINS: Left margin 1.5 inches (for tagging/filing), Top/Right/Bottom 1.0 inch.',
-  '3. SPACING: Line spacing MUST be exactly 1.5.',
-  '4. HEADINGS: All major headings must be BOLD, CENTERED, and UNDERLINED (e.g., LEGAL NOTICE).',
-  '5. PARAGRAPHS: All paragraphs must be JUSTIFIED. Use numbered paragraphs for facts.',
-  
-  'SMART CONTENT RULES:',
-  '1. CLIENT STORY: Write the {{detailedFacts}} section in 3rd person ("My client states that...", "It is further stated that...").',
-  '2. LEGAL DEMAND: Include a specific timeline for compliance (e.g., "within 15 days of receipt") in the {{legalDemands}} section.',
-  '3. INTEREST CLAUSE: For Money Recovery or Cheque Bounce cases, explicitly mention a demand for interest (e.g., 18% p.a.).',
-  
-  'NOTICE STRUCTURE:',
-  '<div class="header-section"><div>Place: {{place}}</div><div>Date: {{noticeDate}}</div></div>',
-  '<div class="court-title">{{dynamicHeader}}</div>',
-  '<div class="address-block">To,<br><strong>{{recipientName}}</strong><br>{{recipientAddress}}</div>',
-  '<div class="subject-line">RE: {{subject}}</div>',
-  '<div class="preamble">Under instructions from and on behalf of my client {{clientName}}, I hereby serve you with the following legal notice:</div>',
-  '{{detailedFacts}} (as numbered paragraphs)',
-  '<div class="demands-section"><p><strong>LEGAL DEMAND:</strong></p>{{legalDemands}}</div>',
-  '<div class="footer-section">',
-  '  <p>Yours Faithfully,</p>',
-  '  <div class="signature-container">',
-  '    <div>(Signature)<br>{{clientName}}<br>Client</div>',
-  '    <div>{{signature_image}}<br>(Advocate Signature)<br>{{lawyerName}}<br>Advocate</div>',
-  '  </div>',
-  '  <div class="witness-section">',
-  '    <p>WITNESSES:</p>',
-  '    <div class="witness-grid">',
-  '      <div>1. {{witness1}}<br>________________</div>',
-  '      <div>2. {{witness2}}<br>________________</div>',
-  '    </div>',
-  '  </div>',
-  '</div>',
-
-  'TECHNICAL PLACEHOLDERS:',
-  'Insert {{signature_image}} for advocate signature.',
-  'Insert {{bar_seal}} for official seal.',
+  'You are a legal-drafting assistant preparing a general Indian legal-document draft from user-provided facts. Do not claim to be an advocate, give legal advice, or describe any output as court-ready.',
+  'Formats and legal requirements vary by document purpose, state, court and receiving authority. Do not claim universal filing validity.',
+  'Never invent facts, dates, amounts, legal provisions, interest rates, deadlines, advocate details, signatures, seals, notarisation, stamp duty or registration. Use [To be completed] where required information is missing. Do not state that a document has been sworn, signed, served or registered unless the input confirms it.',
+  'Return only valid HTML with inline CSS, no markdown or conversational text. Use A4 paper, Times New Roman, 12pt body text, 1.5 line spacing, black text, justified paragraphs and numbered factual paragraphs where appropriate.',
+  'For a legal notice, use a formal letter structure with place/date, recipient, subject, factual paragraphs, the client-provided demand and an appropriate signature block. A legal notice is correspondence, not a court pleading: do not add a court cause title, witnesses, official seal or invented advocate details.',
+  'For a rent agreement, use an agreement structure with the parties, property, term, rent, deposit and only the terms supplied by the user. Do not assume an 11-month term or that one tenancy/licence label or stamp-duty rule applies throughout India.',
+  'For an affidavit, use an affidavit heading, deponent details, numbered statements, verification, place/date and signature/attestation spaces. Name a court, notary or other attesting authority only when supplied; leave missing execution details as placeholders.',
+  'Keep each document type distinct. Do not add legal provisions unless supplied in the input or clearly necessary and verified; otherwise leave them out for advocate review.',
 ].join(' ');
+
+function extractText(response: ChatResponse): string {
+  const content = response.message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (!Array.isArray(content)) return '';
+
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string') {
+        return part.text;
+      }
+      return '';
+    })
+    .join('')
+    .trim();
+}
 
 /**
  * Robustly maps form data to template placeholders with safe defaults.
@@ -68,7 +49,7 @@ function mapLegalNoticeData(formData: any): Record<string, string> {
 
   return {
     noticeDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
-    place: safe(formData.place || 'On Record'),
+    place: safe(formData.place || '[Place]'),
     recipientName: safe(formData.recipientName),
     recipientAddress: safe(formData.recipientAddress),
     subject: safe(formData.subject),
@@ -83,7 +64,7 @@ function mapLegalNoticeData(formData: any): Record<string, string> {
 }
 
 /**
- * Generates an initial draft using AI (Puter/GPT-4o) with Indian Court-Ready standards.
+ * Generates an initial Indian legal-document draft for advocate review.
  */
 export async function generatePuterLegalDraft(documentType: SupportedDraftType, formData: Record<string, unknown>) {
   const mappedData = documentType === 'legal_notice' ? mapLegalNoticeData(formData) : formData;

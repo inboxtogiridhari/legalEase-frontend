@@ -37,9 +37,6 @@ function normalizeHtmlDocument(html: string) {
         position: relative;
         box-shadow: none;
       }
-      .legal-page > div:first-child[style*="padding"] {
-        padding: clamp(20px, 5vw, 0.6in) !important;
-      }
       .court-title {
         font-size: 16pt;
         font-weight: bold;
@@ -121,13 +118,10 @@ function normalizeHtmlDocument(html: string) {
         .legal-page {
           margin: 0;
           box-shadow: none;
-          width: 8.27in;
+          width: 210mm;
           max-width: none;
-          height: auto;
+          min-height: 297mm;
           padding: 1in 1in 1in 1.5in;
-        }
-        .legal-page > div:first-child[style*="padding"] {
-          padding: 0.6in 0.65in 0.75in 1.75in !important;
         }
         .no-print {
           display: none !important;

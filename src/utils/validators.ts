@@ -134,6 +134,8 @@ export function validateLegalNoticeFields(formData: Record<string, unknown>, not
       dishonourDate: { label: 'Dishonour date', required: true },
       dishonourReason: { label: 'Dishonour reason', required: true },
       returnMemoDate: { label: 'Return memo date', required: true },
+      bankInformationReceivedDate: { label: 'Date bank informed the client', required: true },
+      noticeDate: { label: 'Notice date', required: true },
       underlyingLiability: { label: 'Underlying liability', required: true },
     });
   }
@@ -189,28 +191,40 @@ export function validateLegalNoticeFields(formData: Record<string, unknown>, not
 }
 
 export function validateChequeBounceTimeline(formData: Record<string, unknown>): string | null {
-  const chequeDate = new Date(formData.chequeDate as string);
-  const presentationDate = new Date(formData.presentationDate as string);
-  const dishonourDate = new Date(formData.dishonourDate as string);
-  const returnMemoDate = new Date(formData.returnMemoDate as string);
+  const parseDate = (value: unknown) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return date;
+  };
+  const chequeDate = parseDate(formData.chequeDate);
+  const presentationDate = parseDate(formData.presentationDate);
+  const dishonourDate = parseDate(formData.dishonourDate);
+  const returnMemoDate = parseDate(formData.returnMemoDate);
+  const bankInformationReceivedDate = parseDate(formData.bankInformationReceivedDate);
+  const noticeDate = parseDate(formData.noticeDate);
 
-  if (chequeDate >= presentationDate) {
-    return 'Cheque date must be before the presentation date.';
+  if ([chequeDate, presentationDate, dishonourDate, returnMemoDate, bankInformationReceivedDate, noticeDate].some((date) => !date)) {
+    return null;
   }
-  if (presentationDate >= dishonourDate) {
-    return 'Presentation date must be before the dishonour date.';
+  if (chequeDate > presentationDate) {
+    return 'Cheque date must be on or before the presentation date.';
+  }
+  if (presentationDate > dishonourDate) {
+    return 'Presentation date must be on or before the dishonour date.';
   }
   if (dishonourDate > returnMemoDate) {
-    return 'Dishonour date must be on or before the return memo date.';
+    return 'Return memo date must be on or after the dishonour date.';
   }
-
-  const noticeDate = new Date(formData.noticeDate || new Date());
-  const daysSinceDishonour = Math.floor((noticeDate.getTime() - dishonourDate.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysSinceDishonour > 90) {
-    return 'Warning: Statutory notice under Section 138 should ideally be sent within 90 days of dishonour. The cause of action may be time-barred. Please consult your advocate.';
+  if (bankInformationReceivedDate < dishonourDate) {
+    return 'Date bank informed the client must be on or after the dishonour date.';
   }
-  if (daysSinceDishonour < 0) {
-    return 'Notice date cannot be before the dishonour date.';
+  if (noticeDate < bankInformationReceivedDate) {
+    return 'Notice date must be on or after the date the bank informed the client.';
+  }
+  if ((noticeDate.getTime() - bankInformationReceivedDate.getTime()) / 86400000 > 30) {
+    return 'Notice date is more than 30 days after the bank information date; the advocate must review statutory compliance.';
   }
 
   return null;

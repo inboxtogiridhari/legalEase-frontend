@@ -55,6 +55,10 @@ export default function LawyerDashboard() {
         const target = data.find((doc) => doc.id === documentId);
         if (!target) return;
         if (target.assigned_lawyer_id === user?.id) {
+          if (profile?.verification_status !== 'verified') {
+            if (profile) setTab('profile');
+            return;
+          }
           setSelectedDocument(target);
         } else {
           setFilter('all');
@@ -67,7 +71,7 @@ export default function LawyerDashboard() {
     window.addEventListener('popstate', openDocumentFromUrl);
     void openDocumentFromUrl();
     return () => window.removeEventListener('popstate', openDocumentFromUrl);
-  }, [user?.id]);
+  }, [profile, user?.id]);
 
   useDocumentEventListener((event) => {
     if (event.startsWith('document:')) {
@@ -238,7 +242,7 @@ export default function LawyerDashboard() {
 
   if (selectedDocument) {
     return (
-      <DashboardLayout onProfileClick={() => setTab('profile')}>
+      <DashboardLayout fullWidth onProfileClick={() => setTab('profile')}>
         <DocumentReview document={selectedDocument} onClose={handleReviewComplete} />
       </DashboardLayout>
     );
@@ -255,7 +259,7 @@ export default function LawyerDashboard() {
         <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-indigo-900">
           New unclaimed documents: <strong>{pendingUnclaimed}</strong>
           {profile?.verification_status !== 'verified' && (
-            <p className="text-sm mt-1">Complete profile and get verified to claim/review documents.</p>
+            <p className="text-sm mt-1">You cannot claim or review notices until an admin verifies your lawyer profile. Submit your Bar Council enrolment details and certificate, then ask the admin to review them.</p>
           )}
         </div>
 
@@ -536,8 +540,13 @@ export default function LawyerDashboard() {
                         </div>
                         <button
                           onClick={() => setSelectedDocument(doc)}
-                          disabled={doc.assigned_lawyer_id !== user?.id}
-                          className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors"
+                          disabled={doc.assigned_lawyer_id !== user?.id || profile?.verification_status !== 'verified'}
+                          title={profile?.verification_status !== 'verified'
+                            ? 'Your lawyer account must be verified before review'
+                            : doc.assigned_lawyer_id !== user?.id
+                              ? 'Claim this document before review'
+                              : 'Open document review'}
+                          className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Eye className="w-4 h-4" />
                           Review

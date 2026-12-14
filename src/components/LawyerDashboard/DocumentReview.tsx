@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Save, CheckCircle, Truck, MessageSquare, User, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Save, Truck, MessageSquare } from 'lucide-react';
 import { apiApproveDispatch, apiDocumentQuery, apiDocumentUpdate } from '../../lib/api';
 import { Document } from '../../types';
 import { useToast } from '../Toast/ToastProvider';
-import LegalPaperPreview from '../DocumentPreview/LegalPaperPreview';
+import type { FormLiftDocumentEditorHandle } from './FormLiftDocumentEditor';
+import { validateChequeBounceTimeline, validateLegalNoticeFields } from '../../utils/validators';
+
+const FormLiftDocumentEditor = lazy(() => import('./FormLiftDocumentEditor'));
 
 interface DocumentReviewProps {
   document: Document;
@@ -12,12 +15,20 @@ interface DocumentReviewProps {
 
 export default function DocumentReview({ document, onClose }: DocumentReviewProps) {
   const { showToast } = useToast();
-  const [reviewDecision, setReviewDecision] = useState<'approved' | 'needs_changes' | 'query'>('approved');
+  const editorRef = useRef<FormLiftDocumentEditorHandle>(null);
   const [lawyerNotes, setLawyerNotes] = useState(document.lawyer_notes || 'Document reviewed and ready for dispatch.');
-  const [loading, setLoading] = useState(false);
+  const storedEditorMeta = document.document_meta?.formlift as {
+    version?: number;
+    versions?: Array<{ version: number; updatedAt?: string }>;
+  } | undefined;
+  const [editorVersion, setEditorVersion] = useState(Number(storedEditorMeta?.version) || 0);
+  const [editorSaveState, setEditorSaveState] = useState<'saved' | 'dirty' | 'saving' | 'error'>('saved');
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [savingReview, setSavingReview] = useState(false);
+  const [requestingChanges, setRequestingChanges] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [querying, setQuerying] = useState(false);
-  const [success, setSuccess] = useState(false);
 
   const clientProfile = document.client_profile;
   const formData = (document.form_data && typeof document.form_data === 'object'
@@ -30,6 +41,16 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
         .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
     [document.timeline_events],
   );
+  const chequeBounceErrors = useMemo(() => {
+    if (document.document_type !== 'legal_notice' || document.notice_subtype !== 'cheque_bounce') return [];
+    const fieldErrors = validateLegalNoticeFields(formData, 'cheque_bounce').map((error) => error.message);
+    const timelineError = validateChequeBounceTimeline(formData);
+    return [...fieldErrors, ...(timelineError ? [timelineError] : [])];
+  }, [document.document_type, document.notice_subtype, formData]);
+  const hasSignedPdfArtifact = document.status === 'signed'
+    && document.esign_status === 'signed'
+    && Boolean(document.signed_at)
+    && typeof (document.document_meta?.esign as { signedPdfFilename?: unknown } | undefined)?.signedPdfFilename === 'string';
 
   const recipientName = String(formData.recipientName || formData.tenantName || 'Recipient');
   const recipientAddress = String(formData.recipientAddress || formData.propertyAddress || 'Address not provided');
@@ -40,25 +61,178 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     return 'Affidavit statements are verified for factual accuracy, legal grounding, and signature-ready language.';
   }, [document.document_type]);
 
-  async function handleSave() {
-    setLoading(true);
-    try {
-      const nextStatus = reviewDecision === 'approved' ? 'reviewed' : reviewDecision === 'needs_changes' ? 'pending_review' : 'lawyer_review';
-      await apiDocumentUpdate(document.id, {
-        lawyer_notes: lawyerNotes,
-        status: nextStatus,
-      });
+  const checklistItems = [
+    'Names and addresses checked against the submitted details',
+    'Dates, amounts and claims checked for consistency',
+    'Legal grounds and required clauses reviewed',
+    'Attachments and signature blocks reviewed',
+    'Formatting and page breaks checked',
+  ];
 
-      setSuccess(true);
-      showToast('Review saved', 'success');
-      setTimeout(() => {
-        onClose();
-      }, 1200);
+  const reviewPanel = (
+    <div className="max-h-full space-y-4 overflow-y-auto p-4 text-sm">
+      <section>
+        <h3 className="font-semibold text-slate-900">Client and recipient</h3>
+        <dl className="mt-2 space-y-2 text-slate-700">
+          <div><dt className="font-medium">Client</dt><dd>{clientProfile?.full_name || document.client_email || 'Client'}</dd></div>
+          <div><dt className="font-medium">Contact</dt><dd>{clientProfile?.email || '-'} · {clientProfile?.phone_number || '-'}</dd></div>
+          <div><dt className="font-medium">Client address</dt><dd>{clientProfile?.address || '-'}</dd></div>
+          <div><dt className="font-medium">Recipient</dt><dd>{recipientName}<br />{recipientAddress}</dd></div>
+        </dl>
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <h3 className="font-semibold text-slate-900">Document facts</h3>
+        <p className="mt-1 capitalize text-slate-600">{document.document_type.replace(/_/g, ' ')} · {document.state_law || 'State law not specified'}</p>
+        <details className="mt-2">
+          <summary className="cursor-pointer font-medium text-slate-700">Submitted dates, amounts, claims and grounds</summary>
+          <dl className="mt-2 space-y-2">
+            {Object.entries(formData).map(([key, value]) => (
+              <div key={key} className="rounded-lg bg-slate-50 p-2">
+                <dt className="font-medium capitalize text-slate-700">{key.replace(/([A-Z])/g, ' $1').trim()}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-slate-600">
+                  {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <h3 className="font-semibold text-slate-900">Review checklist</h3>
+        <p className="mt-1 text-xs text-amber-800">Review aid only. Checking items does not certify legal compliance.</p>
+        <div className="mt-2 space-y-2">
+          {checklistItems.map((item) => (
+            <label key={item} className="flex items-start gap-2 text-slate-700">
+              <input
+                type="checkbox"
+                checked={Boolean(checkedItems[item])}
+                onChange={(event) => setCheckedItems((current) => ({ ...current, [item]: event.target.checked }))}
+                className="mt-0.5 accent-indigo-700"
+              />
+              <span>{item}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 rounded-lg bg-indigo-50 p-2 text-xs text-indigo-900">{reviewSummary}</p>
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <h3 className="font-semibold text-slate-900">Attachments</h3>
+        {document.attachments?.length ? (
+          <ul className="mt-2 list-inside list-disc text-slate-700">
+            {document.attachments.map((attachment, index) => <li key={`${attachment.name}-${index}`}>{attachment.name}</li>)}
+          </ul>
+        ) : <p className="mt-1 text-slate-500">No attachments listed.</p>}
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        {chequeBounceErrors.length > 0 && (
+          <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <h3 className="font-semibold">Missing or inconsistent cheque-bounce details</h3>
+            <ul className="mt-2 list-inside list-disc">
+              {chequeBounceErrors.map((error) => <li key={error}>{error}</li>)}
+            </ul>
+            <p className="mt-2 text-xs">Approval remains blocked until the facts are corrected and the statutory timeline is reviewed.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <h3 className="font-semibold text-slate-900">Version history</h3>
+        <ol className="mt-2 space-y-2 text-xs text-slate-600">
+          <li>Submitted original · {new Date(document.created_at).toLocaleString()}</li>
+          {(storedEditorMeta?.versions || []).map((version, index) => (
+            <li key={`${version.version}-${version.updatedAt || index}`}>
+              FormLift revision {version.version}{version.version === editorVersion ? ' · latest' : ''}
+              {version.updatedAt ? ` · ${new Date(version.updatedAt).toLocaleString()}` : ''}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <label htmlFor="lawyer-review-notes" className="font-semibold text-slate-900">Lawyer notes</label>
+        <textarea
+          id="lawyer-review-notes"
+          value={lawyerNotes}
+          onChange={(event) => setLawyerNotes(event.target.value)}
+          rows={5}
+          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
+          placeholder="Add review notes or questions for the client."
+        />
+      </section>
+
+      <section className="border-t border-slate-200 pt-3">
+        <h3 className="font-semibold text-slate-900">Query thread</h3>
+        {queryTimeline.length ? (
+          <ol className="mt-2 space-y-2">
+            {queryTimeline.map((event) => (
+              <li key={event.id} className="rounded-lg bg-slate-50 p-2">
+                <p className="text-xs font-semibold uppercase text-slate-500">{event.stage === 'query_reply' ? 'Client reply' : 'Lawyer query'}</p>
+                <p className="mt-1 whitespace-pre-wrap text-slate-700">{String(event.metadata?.message || '')}</p>
+                <p className="mt-1 text-[11px] text-slate-500">{new Date(event.at).toLocaleString()}</p>
+              </li>
+            ))}
+          </ol>
+        ) : <p className="mt-1 text-slate-500">No clarification thread yet.</p>}
+      </section>
+    </div>
+  );
+
+  async function saveEditor(): Promise<number> {
+    if (!editorRef.current) throw new Error('The FormLift editor is not ready.');
+    return editorRef.current.save();
+  }
+
+  async function handleSave() {
+    setSavingReview(true);
+    try {
+      await saveEditor();
+      await apiDocumentUpdate(document.id, { lawyer_notes: lawyerNotes });
+      showToast('Review saved. The document remains unapproved.', 'success');
     } catch (error) {
       console.error('Error saving review:', error);
       showToast(error instanceof Error ? error.message : 'Failed to save review', 'error');
     } finally {
-      setLoading(false);
+      setSavingReview(false);
+    }
+  }
+
+  async function handleRequestChanges() {
+    setRequestingChanges(true);
+    try {
+      const version = await saveEditor();
+      await apiDocumentUpdate(document.id, {
+        lawyer_notes: lawyerNotes,
+        status: 'pending_review',
+        editor_version: version,
+      });
+      showToast('Changes requested from the client', 'success');
+      onClose();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to request changes', 'error');
+    } finally {
+      setRequestingChanges(false);
+    }
+  }
+
+  async function handleApprove() {
+    setApproving(true);
+    try {
+      const version = await saveEditor();
+      await apiDocumentUpdate(document.id, {
+        lawyer_notes: lawyerNotes,
+        status: 'verified',
+        editor_version: version,
+      });
+      showToast('Edited document approved and verified', 'success');
+      onClose();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Approval failed', 'error');
+    } finally {
+      setApproving(false);
     }
   }
 
@@ -66,10 +240,6 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     if (!window.confirm('Approve and dispatch hard copy?')) return;
     setDispatching(true);
     try {
-      await apiDocumentUpdate(document.id, {
-        lawyer_notes: lawyerNotes,
-        status: 'reviewed',
-      });
       const result = await apiApproveDispatch(document.id, {
         delivery_address: {
           name: recipientName,
@@ -91,7 +261,6 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     setQuerying(true);
     try {
       await apiDocumentQuery(document.id, { message });
-      setReviewDecision('query');
       setLawyerNotes((current) => current ? `${current}\n\nFollow-up query: ${message}` : `Follow-up query: ${message}`);
       showToast('Query sent to client', 'success');
     } catch (error) {
@@ -101,207 +270,71 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     }
   }
 
-  if (success) {
-    return (
-      <div className="mx-auto mt-20 max-w-md rounded-xl bg-white p-12 text-center shadow-lg">
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
-          <CheckCircle className="h-10 w-10 text-green-600" />
-        </div>
-        <h3 className="mb-2 text-2xl font-bold text-slate-900">Review Saved!</h3>
-        <p className="text-slate-600">The document status has been updated successfully.</p>
-      </div>
-    );
-  }
+  const saveStateLabel = {
+    saved: 'Saved',
+    dirty: 'Unsaved changes',
+    saving: 'Saving…',
+    error: 'Save failed',
+  }[editorSaveState];
+  const hasChangesRequest = (document.timeline_events || []).some((event) => event.stage === 'changes_requested');
+  const reviewStatusLabel = hasChangesRequest ? 'Draft · changes requested' : `Draft · ${document.status.replace(/_/g, ' ')}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <button onClick={onClose} className="flex items-center gap-2 text-slate-600 hover:text-slate-900">
+    <div className="w-full min-w-0 space-y-3">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 py-3 backdrop-blur">
+        <button onClick={onClose} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
+          Back
         </button>
-        <h2 className="text-2xl font-bold capitalize text-slate-900">Review: {document.document_type.replace('_', ' ')}</h2>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleQueryClient}
-            disabled={querying}
-            className="rounded-lg bg-slate-200 px-4 py-2 font-semibold text-slate-900 transition-colors hover:bg-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              {querying ? 'Sending...' : 'Query'}
-            </span>
+        <div className="min-w-[220px] flex-1">
+          <h2 className="truncate text-lg font-bold capitalize text-slate-900">
+            {document.document_type.replace(/_/g, ' ')}
+          </h2>
+          <p className="truncate text-xs text-slate-500">
+            {clientProfile?.full_name || document.client_email || 'Client'} · {reviewStatusLabel}
+          </p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+          editorSaveState === 'error' ? 'bg-red-100 text-red-800'
+            : editorSaveState === 'dirty' ? 'bg-amber-100 text-amber-900'
+              : 'bg-emerald-100 text-emerald-800'
+        }`} aria-live="polite">
+          {saveStateLabel} · revision {editorVersion}
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={handleSave} disabled={savingReview || dispatching || approving || requestingChanges} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+            <Save className="h-4 w-4" />
+            {savingReview ? 'Saving…' : 'Save Review'}
           </button>
-          <button
-            onClick={handleApproveDispatch}
-            disabled={dispatching}
-            className="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="flex items-center gap-2">
-              <Truck className="h-4 w-4" />
-              {dispatching ? 'Dispatching...' : 'Approve & Dispatch'}
-            </span>
+          <button onClick={handleQueryClient} disabled={querying} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+            <MessageSquare className="h-4 w-4" />
+            {querying ? 'Sending…' : 'Query Client'}
           </button>
-          <button
-            onClick={handleSave}
-            disabled={loading}
-            className="rounded-lg bg-green-600 px-6 py-2 font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="flex items-center gap-2">
-              <Save className="h-4 w-4" />
-              {loading ? 'Saving...' : 'Save Review'}
-            </span>
+          <button onClick={handleRequestChanges} disabled={requestingChanges || approving || dispatching || savingReview} className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50">
+            {requestingChanges ? 'Requesting…' : 'Request Changes'}
+          </button>
+          <button onClick={handleApprove} disabled={approving || dispatching || requestingChanges || savingReview || chequeBounceErrors.length > 0} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
+            {approving ? 'Approving…' : 'Approve'}
+          </button>
+          <button onClick={handleApproveDispatch} disabled={!hasSignedPdfArtifact || dispatching || approving || requestingChanges || savingReview} title={hasSignedPdfArtifact ? undefined : 'Dispatch is unavailable until an e-sign provider returns a verified signed PDF'} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+            <Truck className="h-4 w-4" />
+            {dispatching ? 'Dispatching…' : 'Dispatch Signed Copy'}
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 bg-slate-900 px-6 py-4">
-              <h3 className="font-semibold text-white">Client Snapshot</h3>
-            </div>
-            <div className="space-y-3 p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100">
-                  <User className="h-5 w-5 text-slate-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">{clientProfile?.full_name || 'Client'}</p>
-                  <p className="text-xs text-slate-500">{clientProfile?.email || '-'}</p>
-                </div>
-              </div>
-              <div className="text-sm text-slate-700">
-                <p><strong>Phone:</strong> {clientProfile?.phone_number || '-'}</p>
-                <p><strong>Address:</strong> {clientProfile?.address || '-'}</p>
-                <p><strong>History:</strong> {clientProfile?.history_count ?? 0} documents</p>
-              </div>
-              <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-                <p className="mb-1 font-medium text-slate-900">Reason / Context</p>
-                <p>{clientProfile?.latest_reason || 'Not specified'}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 bg-slate-100 px-6 py-4">
-              <h3 className="font-semibold text-slate-900">Review Decision</h3>
-            </div>
-            <div className="space-y-3 p-5">
-              {[
-                { key: 'approved', label: 'Approved', description: 'Ready for dispatch', icon: ShieldCheck },
-                { key: 'needs_changes', label: 'Needs changes', description: 'Return for revision', icon: AlertTriangle },
-                { key: 'query', label: 'Send follow-up query', description: 'Request clarifications', icon: MessageSquare },
-              ].map((option) => {
-                const Icon = option.icon;
-                const active = reviewDecision === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => setReviewDecision(option.key as typeof reviewDecision)}
-                    className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      active ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className={`mt-0.5 rounded-md p-1.5 ${active ? 'bg-indigo-100 text-indigo-700' : 'bg-white text-slate-600'}`}>
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-slate-900">{option.label}</p>
-                      <p className="text-xs text-slate-600">{option.description}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-
-        <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 bg-slate-100 px-6 py-4">
-              <h3 className="font-semibold text-slate-900">Original Client Input</h3>
-            </div>
-            <div className="space-y-4 p-6">
-              {Object.entries(formData).map(([key, value]) => (
-                <div key={key}>
-                  <p className="mb-1 text-sm font-medium capitalize text-slate-700">{key.replace(/([A-Z])/g, ' $1').trim()}</p>
-                  <p className="whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                    {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 bg-slate-100 px-6 py-4">
-              <h3 className="font-semibold text-slate-900">Structured Review</h3>
-            </div>
-            <div className="space-y-4 p-6">
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-900">
-                <p className="font-semibold">Legal review checklist</p>
-                <p className="mt-1">{reviewSummary}</p>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Recipient</p>
-                  <p className="mt-2 font-semibold text-slate-900">{recipientName}</p>
-                  <p className="text-sm text-slate-600">{recipientAddress}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Document type</p>
-                  <p className="mt-2 font-semibold capitalize text-slate-900">{document.document_type.replace('_', ' ')}</p>
-                  <p className="text-sm text-slate-600">{document.state_law || 'State law not specified'}</p>
-                </div>
-              </div>
-
-              <LegalPaperPreview
-                html={document.lawyer_draft || document.ai_draft || '<p>No draft available.</p>'}
-                title={`Drafting: ${document.document_type.replace(/_/g, ' ')}`}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 font-semibold text-slate-900">Lawyer Notes</h3>
-            <textarea
-              value={lawyerNotes}
-              onChange={(e) => setLawyerNotes(e.target.value)}
-              rows={5}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none transition focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
-              placeholder="Add your legal review notes, risk flags, or compliance instructions..."
-            />
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 font-semibold text-slate-900">Query Thread</h3>
-            {queryTimeline.length === 0 ? (
-              <p className="text-sm text-slate-500">No clarification thread yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {queryTimeline.map((event) => {
-                  const isReply = event.stage === 'query_reply';
-                  return (
-                    <div
-                      key={event.id}
-                      className={`rounded-lg border p-3 ${isReply ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}
-                    >
-                      <p className={`text-xs font-semibold uppercase tracking-[0.18em] ${isReply ? 'text-emerald-800' : 'text-amber-800'}`}>
-                        {isReply ? 'Client Reply' : 'Lawyer Query'}
-                      </p>
-                      <p className="mt-2 text-sm text-slate-900">{String(event.metadata?.message || '')}</p>
-                      <p className="mt-1 text-[11px] text-slate-500">{new Date(event.at).toLocaleString()}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <Suspense fallback={<div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Loading FormLift…</div>}>
+        <FormLiftDocumentEditor
+          ref={editorRef}
+          documentId={document.id}
+          documentType={document.document_type}
+          lawyerNotes={lawyerNotes}
+          reviewPanel={reviewPanel}
+          onSaved={setEditorVersion}
+          onSaveStateChange={setEditorSaveState}
+          onError={(message) => showToast(message, 'error')}
+        />
+      </Suspense>
     </div>
   );
 }

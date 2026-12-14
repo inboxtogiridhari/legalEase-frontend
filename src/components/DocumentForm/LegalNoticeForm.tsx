@@ -1,5 +1,6 @@
 ﻿import { useTranslation } from 'react-i18next';
 import { LegalNoticeData } from '../../types';
+import { validateChequeBounceTimeline } from '../../utils/validators';
 
 interface LegalNoticeFormProps {
   data: LegalNoticeData;
@@ -28,6 +29,8 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
         presentationDate: data.presentationDate,
         dishonourDate: data.dishonourDate,
         returnMemoDate: data.returnMemoDate,
+        bankInformationReceivedDate: data.bankInformationReceivedDate,
+        noticeDate: data.noticeDate,
       })
     : null;
 
@@ -155,7 +158,18 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
                   <label className="block text-sm font-medium text-slate-700 mb-2">Return Memo Date</label>
                   <input type="date" value={data.returnMemoDate || ''} onChange={(e) => updateField('returnMemoDate', e.target.value)} className="w-full px-4 py-2 border border-slate-300 rounded-lg" required />
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Date Bank Informed You</label>
+                  <input type="date" value={data.bankInformationReceivedDate || ''} onChange={(e) => updateField('bankInformationReceivedDate', e.target.value)} className="w-full px-4 py-2 border border-slate-300 rounded-lg" required />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Notice Date</label>
+                  <input type="date" value={data.noticeDate || ''} onChange={(e) => updateField('noticeDate', e.target.value)} className="w-full px-4 py-2 border border-slate-300 rounded-lg" required />
+                </div>
               </div>
+              <p className="text-xs text-slate-600">
+                Section 138 requires written notice within 30 days after receiving the bank&apos;s return information. Payment is due within 15 days after receipt of the notice; the advocate must verify the dates and service.
+              </p>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">Dishonour Reason</label>
                 <input type="text" value={data.dishonourReason || ''} onChange={(e) => updateField('dishonourReason', e.target.value)} className="w-full px-4 py-2 border border-slate-300 rounded-lg" required />

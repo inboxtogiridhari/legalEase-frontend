@@ -9,9 +9,10 @@ interface DashboardLayoutProps {
   children: ReactNode;
   onProfileClick?: () => void;
   sidebar?: ReactNode;
+  fullWidth?: boolean;
 }
 
-export default function DashboardLayout({ children, onProfileClick, sidebar }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, onProfileClick, sidebar, fullWidth = false }: DashboardLayoutProps) {
   const { profile, signOut } = useAuth();
   const { unread, togglePanel } = useToast();
   const [supportOpen, setSupportOpen] = useState(false);
@@ -164,7 +165,7 @@ export default function DashboardLayout({ children, onProfileClick, sidebar }: D
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopBar />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl">
+          <div className={`mx-auto w-full ${fullWidth ? 'max-w-none' : 'max-w-6xl'}`}>
             {children}
           </div>
         </main>

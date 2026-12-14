@@ -1,4 +1,5 @@
 import { AppNotification, PaymentIntentOrder, Profile, SupportTicket } from '../types';
+import type { FormDoc } from 'formlift/react';
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 const TOKEN_KEY = 'legalease_token';
@@ -510,7 +511,7 @@ export async function apiConfirmPayment(payload: { order_id: string }): Promise<
 
 export async function apiDocumentUpdate(
   id: string,
-  data: { lawyer_draft?: string; lawyer_notes?: string; status?: string }
+  data: { lawyer_draft?: string; lawyer_notes?: string; status?: string; editor_version?: number }
 ): Promise<unknown> {
   const token = getAuthToken();
   const headers = new Headers({ 'Content-Type': 'application/json' });
@@ -523,6 +524,60 @@ export async function apiDocumentUpdate(
   if (!res.ok) {
     await readError(res);
   }
+  return res.json();
+}
+
+export async function apiGetLawyerEditorSource(id: string): Promise<Uint8Array> {
+  const token = getAuthToken();
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`${BASE}/api/documents/${encodeURIComponent(id)}/editor/source`, { headers });
+  if (!res.ok) await readError(res);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+export async function apiGetDocumentPreviewPdf(id: string): Promise<Uint8Array> {
+  const token = getAuthToken();
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`${BASE}/api/documents/${encodeURIComponent(id)}/preview/pdf`, { headers });
+  if (!res.ok) await readError(res);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
+    throw new Error('The document preview is not a valid PDF.');
+  }
+  return bytes;
+}
+
+export async function apiGetLawyerEditorState(
+  id: string
+): Promise<{ form_doc: FormDoc | null; version: number; updated_at: string | null }> {
+  return apiFetch(`/api/documents/${encodeURIComponent(id)}/editor/state`);
+}
+
+export async function apiSaveLawyerEditor(
+  id: string,
+  payload: {
+    formDoc: FormDoc;
+    pdf: Blob;
+    expectedVersion: number;
+    lawyerNotes: string;
+  }
+): Promise<{ version: number; document_version: number; updated_at: string }> {
+  const token = getAuthToken();
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const body = new FormData();
+  body.set('form_doc', JSON.stringify(payload.formDoc));
+  body.set('expected_version', String(payload.expectedVersion));
+  body.set('lawyer_notes', payload.lawyerNotes);
+  body.set('pdf', payload.pdf, `lawyer-edited-${id}.pdf`);
+  const res = await fetch(`${BASE}/api/documents/${encodeURIComponent(id)}/editor/save`, {
+    method: 'POST',
+    headers,
+    body,
+  });
+  if (!res.ok) await readError(res);
   return res.json();
 }
 

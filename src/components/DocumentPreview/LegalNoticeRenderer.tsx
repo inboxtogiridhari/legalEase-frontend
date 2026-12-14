@@ -1,5 +1,11 @@
 import { Document } from '../../types';
-import { StructuredLegalNoticeDocument } from '../../types/structuredDocument';
+import type {
+  AnnexureItem,
+  DemandItem,
+  FactParagraph,
+  LegalProvision,
+  StructuredLegalNoticeDocument,
+} from '../../types/structuredDocument';
 
 interface LegalNoticeRendererProps {
   document: Document;
@@ -9,8 +15,6 @@ interface LegalNoticeRendererProps {
 export default function LegalNoticeRenderer({ document, structured }: LegalNoticeRendererProps) {
   const data = structured || (document.form_data as unknown as StructuredLegalNoticeDocument);
   const noticeType = data?.noticeType || 'general';
-  const isVerified = ['verified', 'completed', 'delivered', 'signed'].includes(document.status);
-
   const headerTitle = getHeaderTitle(noticeType);
   const refNo = buildRefNo(document.id, document.document_type);
 
@@ -188,13 +192,6 @@ export default function LegalNoticeRenderer({ document, structured }: LegalNotic
         }
         .attestation-right {
           text-align: right;
-        }
-        .seal-image {
-          width: 1.2in;
-          height: 1.2in;
-          object-fit: contain;
-          display: block;
-          margin-bottom: 6pt;
         }
         .seal-meta {
           font-size: 10pt;
@@ -390,10 +387,9 @@ export default function LegalNoticeRenderer({ document, structured }: LegalNotic
       {/* Signature Panel */}
       <div className="attestation-block page-break-safe">
         <div className="attestation-left">
-          <div className="seal-image" style={{ background: '#f1f5f9', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10pt', color: '#64748b' }}>
-            SEAL
-          </div>
-          <div className="seal-meta">Bar Council No.: {data?.advocate?.enrollmentNumber || 'Pending Verification'}</div>
+          {data?.advocate?.enrollmentNumber ? (
+            <div className="seal-meta"><strong>Enrolment No.:</strong> {data.advocate.enrollmentNumber}</div>
+          ) : null}
         </div>
         <div className="attestation-right">
           <div className="signature-stack">
@@ -403,17 +399,9 @@ export default function LegalNoticeRenderer({ document, structured }: LegalNotic
               <div className="signature-subcaption">Client</div>
             </div>
             <div className="signature-party">
-              {isVerified && document.reviewed_by_signature_url ? (
-                <img
-                  src={`${(import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '')}${document.reviewed_by_signature_url}`}
-                  alt="Lawyer Signature"
-                  className="signature-image"
-                />
-              ) : (
-                <div className="signature-placeholder">Verified Advocate Signature</div>
-              )}
+              <div className="signature-placeholder">Unsigned - advocate signature pending</div>
               <div className="signature-caption">{data?.advocate?.name || 'Advocate'}</div>
-              <div className="signature-subcaption">Digital Signature / e-Verification</div>
+              <div className="signature-subcaption">Unsigned draft</div>
             </div>
           </div>
         </div>

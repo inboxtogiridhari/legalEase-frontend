@@ -6,6 +6,7 @@ export type ClientDocumentStatus =
   | 'UNDER_REVIEW'
   | 'CHANGES_REQUESTED'
   | 'VERIFIED'
+  | 'AWAITING_SIGNATURE'
   | 'PAYMENT_PENDING'
   | 'PROCESSING'
   | 'COMPLETED';
@@ -37,17 +38,18 @@ export const LIFECYCLE_STAGES = [
   { id: 'lawyer_review', label: 'Submitted for Review', desc: 'Assigned to verified advocate' },
   { id: 'query', label: 'Lawyer Reviewing', desc: 'Lawyer scrutinizing facts & law' },
   { id: 'reviewed', label: 'Changes / Feedback', desc: 'Lawyer provided guidance or queries' },
-  { id: 'verified', label: 'Verified & Approved', desc: 'Court-style legal draft verified' },
+  { id: 'verified', label: 'Lawyer Approved', desc: 'The assigned lawyer approved this document' },
   { id: 'payment', label: 'Payment Completed', desc: 'Fee processed successfully' },
   { id: 'sent_soft_copy', label: 'Soft Copy Sent', desc: 'Digital PDF dispatched via email/whatsapp' },
   { id: 'out_for_delivery', label: 'Out for Delivery', desc: 'Stamp paper dispatch initiated' },
-  { id: 'delivered', label: 'Completed & Delivered', desc: 'Document ready for use & court filing' },
+  { id: 'delivered', label: 'Delivered', desc: 'The document was delivered to the client' },
 ];
 
 export function mapDocumentStatus(doc: Document): StatusMeta {
   const status = doc.status;
   const isDraft = doc.is_session_draft || status === 'draft' || status === 'drafting';
   const hasLawyerNotes = Boolean(doc.lawyer_notes && doc.lawyer_notes.trim());
+  const hasChangesRequest = (doc.timeline_events || []).some((event) => event.stage === 'changes_requested');
 
   if (isDraft) {
     return {
@@ -61,6 +63,16 @@ export function mapDocumentStatus(doc: Document): StatusMeta {
   }
 
   if (status === 'pending_review' || status === 'lawyer_review') {
+    if (hasChangesRequest) {
+      return {
+        clientStatus: 'CHANGES_REQUESTED',
+        label: 'Changes Requested',
+        badgeBg: 'bg-amber-100',
+        badgeText: 'text-amber-900',
+        borderColor: 'border-amber-400',
+        description: 'Your advocate requested changes. Review the feedback before continuing.',
+      };
+    }
     return {
       clientStatus: 'AWAITING_LAWYER',
       label: 'Awaiting Lawyer',
@@ -92,14 +104,28 @@ export function mapDocumentStatus(doc: Document): StatusMeta {
     };
   }
 
+  const signedPdfFilename = (doc.document_meta?.esign as { signedPdfFilename?: unknown } | undefined)?.signedPdfFilename;
+  if (status === 'signed' && !(doc.esign_status === 'signed' && doc.signed_at && typeof signedPdfFilename === 'string')) {
+    return {
+      clientStatus: 'AWAITING_SIGNATURE',
+      label: 'E-signature not verified',
+      badgeBg: 'bg-amber-100',
+      badgeText: 'text-amber-900',
+      borderColor: 'border-amber-300',
+      description: 'A signature request is not proof of signing. No verified signed document is available.',
+    };
+  }
+
   if (status === 'verified' || status === 'signed') {
     return {
       clientStatus: 'VERIFIED',
-      label: 'Verified',
+      label: status === 'signed' ? 'Signed' : 'Lawyer Approved',
       badgeBg: 'bg-indigo-100',
       badgeText: 'text-indigo-800',
       borderColor: 'border-indigo-300',
-      description: 'Lawyer verification complete. Court-ready draft approved.',
+      description: status === 'signed'
+        ? 'The configured e-sign provider has confirmed signing.'
+        : 'The assigned lawyer approved this document. It has not necessarily been signed, served, or filed.',
     };
   }
 
@@ -237,7 +263,7 @@ export function getContextualGuidance(doc: Document): ContextualGuidance {
         whatStatus: 'Under Lawyer Scrutiny',
         whatHappened: `Lawyer ${doc.reviewed_by_name || 'Advocate'} is inspecting your submission.`,
         whatToDo: 'Check lawyer notes or reply to queries if requested.',
-        whatHappensNext: 'Once verified, the lawyer will sign off on the court-ready draft.',
+        whatHappensNext: 'The lawyer will approve the draft or request changes.',
       };
     case 'CHANGES_REQUESTED':
       return {
@@ -252,8 +278,8 @@ export function getContextualGuidance(doc: Document): ContextualGuidance {
         whereAmI: `Verified ${typeLabel}`,
         whatStatus: 'Legal Draft Approved',
         whatHappened: `Verified by ${doc.reviewed_by_name || 'Assigned Advocate'}. Legal quality checks passed.`,
-        whatToDo: 'Review the court-ready layout or proceed to digital signing / print.',
-        whatHappensNext: 'You can download the final PDF or print for official use.',
+        whatToDo: 'Review the approved draft and check any signing or filing requirements with your advocate.',
+        whatHappensNext: 'You can download the approved PDF or print it for review.',
       };
     case 'PAYMENT_PENDING':
       return {
@@ -275,8 +301,8 @@ export function getContextualGuidance(doc: Document): ContextualGuidance {
       return {
         whereAmI: `Completed ${typeLabel}`,
         whatStatus: 'Workflow Completed',
-        whatHappened: 'Document lifecycle complete. All legal checks & delivery finalized.',
-        whatToDo: 'Print or download your court-ready document anytime.',
+        whatHappened: 'The document workflow and delivery are complete.',
+        whatToDo: 'Print or download your approved document anytime.',
         whatHappensNext: 'Stored securely in your client legal vault.',
       };
   }

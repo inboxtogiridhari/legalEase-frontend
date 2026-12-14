@@ -36,7 +36,7 @@ const resources = {
       },
       landing: {
         heroSlides: [
-          'Draft Court-Ready Notices in 5 Minutes',
+          'Draft Formal Legal Notices in 5 Minutes',
           'Verified by experienced advocates',
           'Automated Speed Post Delivery Across India',
         ],
@@ -464,7 +464,7 @@ const resources = {
       },
       landing: {
         heroSlides: [
-          '5 minutes me Court-Ready notice draft karo',
+          '5 minutes me formal legal notice draft karo',
           'Experienced advocates verified',
           'India-wide automated Speed Post delivery',
         ],

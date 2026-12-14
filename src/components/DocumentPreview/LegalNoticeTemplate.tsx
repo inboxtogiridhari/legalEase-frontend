@@ -217,17 +217,10 @@ export default function LegalNoticeTemplate({ document, structured }: LegalNotic
           </div>
           
           <div className="sig-box">
-            {document.reviewed_by_signature_url && (
-              <img 
-                src={`${(import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '')}${document.reviewed_by_signature_url}`} 
-                alt="Lawyer Signature" 
-                className="h-16 object-contain mb-[-30pt] mx-auto" 
-              />
-            )}
             <div className="sig-line">
-              (Advocate Signature)<br />
+              (Unsigned - advocate signature pending)<br />
               {safeMap(document.reviewed_by_name || 'Advocate on Record')}<br />
-              Advocate
+              Unsigned draft
             </div>
           </div>
         </div>

@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Download, Printer, ShieldCheck, Clock, FileText, Send, AlertCircle, MessageSquare } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Printer, Download, FileText, Send, MessageSquare } from 'lucide-react';
 import { Document } from '../../types';
-import { mapDocumentStatus, getNextAction, getContextualGuidance } from '../../utils/documentLifecycle';
+import { mapDocumentStatus, getNextAction } from '../../utils/documentLifecycle';
 import { DocumentTracking } from '../DocumentTracking/DocumentTracking';
-import LegalNoticeTemplate from '../DocumentPreview/LegalNoticeTemplate';
-import LegalPaperPreview from '../DocumentPreview/LegalPaperPreview';
-import { apiDocumentQueryReply } from '../../lib/api';
+import { apiDocumentQueryReply, apiGetDocumentPreviewPdf } from '../../lib/api';
 import { useToast } from '../Toast/ToastProvider';
 
 interface DocumentViewPageProps {
@@ -20,25 +18,62 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
   const [activeTab, setActiveTab] = useState<'document' | 'tracking'>('document');
   const [replyMessage, setReplyMessage] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfLoading, setPdfLoading] = useState(true);
+  const [pdfError, setPdfError] = useState('');
+  const [pdfAttempt, setPdfAttempt] = useState(0);
+  const [pdfFrameLoaded, setPdfFrameLoaded] = useState(false);
+  const pdfFrameRef = useRef<HTMLIFrameElement>(null);
 
   const statusMeta = mapDocumentStatus(document);
   const nextAction = getNextAction(document);
-  const guidance = getContextualGuidance(document);
+  const signedPdfFilename = (document.document_meta?.esign as { signedPdfFilename?: unknown } | undefined)?.signedPdfFilename;
+  const isActuallySigned = document.esign_status === 'signed'
+    && Boolean(document.signed_at)
+    && typeof signedPdfFilename === 'string';
+  const isApproved = ['verified', 'payment', 'sent_soft_copy', 'out_for_delivery', 'delivered']
+    .includes(document.status) || (document.status === 'signed' && isActuallySigned);
 
-  const isLegalNotice = document.document_type === 'legal_notice';
-  const displayDraft = document.lawyer_draft || document.ai_draft;
-  const isHtmlDraft = /<html[\s>]|<body[\s>]|<div[\s>]|<p[\s>]/i.test(displayDraft || '');
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    setPdfUrl('');
+    setPdfError('');
+    setPdfLoading(true);
+    setPdfFrameLoaded(false);
+    apiGetDocumentPreviewPdf(document.id)
+      .then((bytes) => {
+        if (!bytes.byteLength) throw new Error('The server returned an empty PDF.');
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        if (active) {
+          setPdfUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setPdfError(error instanceof Error ? error.message : 'Failed to load the document PDF.');
+      })
+      .finally(() => {
+        if (active) setPdfLoading(false);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [document.id, document.status, document.updated_at, pdfAttempt]);
 
-  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
-  const deliveryMeta = (document.delivery_meta || {}) as Record<string, any>;
-  const preferredPdfPath = deliveryMeta?.soft_copy?.pdf_url || deliveryMeta?.pdf_url || null;
+  function handleDownload() {
+    if (!pdfUrl) return;
+    const link = window.document.createElement('a');
+    link.href = pdfUrl;
+    link.download = `legalease-${document.id}.pdf`;
+    link.click();
+  }
 
-  function handlePrintOrDownload() {
-    if (preferredPdfPath) {
-      window.open(`${apiBase}${preferredPdfPath}`, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    window.print();
+  function handlePrint() {
+    if (!pdfFrameLoaded) return;
+    pdfFrameRef.current?.contentWindow?.print();
   }
 
   async function handleSendReply() {
@@ -63,16 +98,6 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
 
   return (
     <div className="space-y-8">
-      {/* Print Styles */}
-      <style>{`
-        @media print {
-          @page { size: A4; margin: 0; }
-          nav, header, footer, button, .no-print { display: none !important; }
-          body { background: white !important; }
-          .print-container { padding: 0 !important; border: none !important; box-shadow: none !important; }
-        }
-      `}</style>
-
       {/* Top Header Bar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between no-print">
         <button
@@ -95,17 +120,26 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
           )}
 
           <button
-            onClick={handlePrintOrDownload}
-            className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition-colors"
+            onClick={handlePrint}
+            disabled={!pdfFrameLoaded}
+            className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition-colors disabled:opacity-50"
           >
             <Printer className="h-4 w-4" />
-            Print / Download
+            Print
+          </button>
+          <button
+            onClick={handleDownload}
+            disabled={!pdfUrl}
+            className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50 transition-colors disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            Download PDF
           </button>
         </div>
       </div>
 
       {/* Main Document Container Card */}
-      <div className="rounded-[2rem] border border-slate-200 bg-white shadow-sm print-container">
+      <div className="rounded-[2rem] border border-slate-200 bg-white shadow-sm">
         {/* Document Header */}
         <div className="bg-slate-900 px-6 py-6 sm:px-8 rounded-t-[2rem] text-white no-print">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -135,7 +169,7 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
               activeTab === 'document' ? 'border-[#1a237e] text-[#1a237e]' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            Court Draft View
+            PDF Preview
           </button>
           <button
             onClick={() => setActiveTab('tracking')}
@@ -150,6 +184,15 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
         {/* Tab 1: Rendered Document View */}
         {activeTab === 'document' && (
           <div className="p-6 sm:p-10 space-y-8">
+            <div className={`rounded-xl border px-4 py-3 text-sm ${isApproved ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
+              <strong>{isApproved ? 'Lawyer-approved document' : 'DRAFT - NOT LAWYER-APPROVED'}</strong>
+              <p className="mt-1">
+                {isApproved
+                    ? 'This is the saved PDF version approved by the assigned lawyer. Approval does not mean it has been signed, served, or filed.'
+                    : 'This submitted PDF is marked as a draft. It has not been approved by a lawyer and may change during review.'}
+              </p>
+            </div>
+
             {/* Lawyer Feedback Panel if Notes present */}
             {document.lawyer_notes && (
               <div className="rounded-3xl border border-indigo-200 bg-indigo-50/50 p-6 no-print space-y-4">
@@ -184,23 +227,30 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
               </div>
             )}
 
-            {/* Document Content Box */}
-            <div className="prose max-w-none">
-              {isLegalNotice ? (
-                <div className="rounded-[2rem] border border-slate-200 bg-[#eef1f5] p-4 sm:p-8 print:p-0 print:border-0 print:bg-white">
-                  <div className="mx-auto bg-white shadow-[0_24px_70px_rgba(15,23,42,0.12)] print:shadow-none">
-                    <LegalNoticeTemplate document={document} structured={document.structured_draft as any} />
-                  </div>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+              {pdfLoading ? (
+                <div className="flex min-h-[360px] items-center justify-center text-sm text-slate-600">Loading document PDF…</div>
+              ) : pdfError ? (
+                <div role="alert" className="flex min-h-[360px] flex-col items-center justify-center gap-3 p-6 text-sm text-red-800">
+                  <p>{pdfError}</p>
+                  <button
+                    onClick={() => setPdfAttempt((attempt) => attempt + 1)}
+                    className="rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-900 hover:bg-red-50"
+                  >
+                    Retry PDF
+                  </button>
                 </div>
-              ) : isHtmlDraft ? (
-                <LegalPaperPreview html={displayDraft} title={`${statusMeta.label}: ${typeTitle}`} />
+              ) : pdfUrl ? (
+                <iframe
+                  ref={pdfFrameRef}
+                  title={`${typeTitle} PDF`}
+                  src={pdfUrl}
+                  onLoad={() => setPdfFrameLoaded(true)}
+                  className="h-[78vh] min-h-[600px] w-full bg-white"
+                />
               ) : (
-                <div className="rounded-[2rem] border border-slate-200 bg-[#eef1f5] p-4 sm:p-8">
-                  <div className="mx-auto w-full max-w-[8.5in] min-h-[11in] bg-white p-10 shadow-[0_24px_70px_rgba(15,23,42,0.12)]">
-                    <div className="whitespace-pre-wrap font-serif text-slate-900 leading-relaxed text-base">
-                      {displayDraft || 'No draft content available.'}
-                    </div>
-                  </div>
+                <div className="flex min-h-[360px] items-center justify-center text-sm text-slate-600">
+                  No PDF is available for this document yet.
                 </div>
               )}
             </div>

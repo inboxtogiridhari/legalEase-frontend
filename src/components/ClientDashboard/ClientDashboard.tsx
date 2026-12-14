@@ -15,7 +15,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Document } from '../../types';
 import DashboardLayout from '../Layout/DashboardLayout';
 import DocumentForm from '../DocumentForm/DocumentForm';
-import DocumentPreview from '../DocumentPreview/DocumentPreview';
 import { DocumentViewPage } from '../DocumentView/DocumentViewPage';
 import ProfilePage from '../Profile/ProfilePage';
 import { useToast } from '../Toast/ToastProvider';
@@ -166,6 +165,9 @@ export default function ClientDashboard({ serviceRoute = null }: ClientDashboard
       if (user?.id) {
         const data = (await apiDocumentsList(q)) as Document[];
         setDocuments(data || []);
+        setPreviewDocument((current) => current
+          ? data.find((doc) => doc.id === current.id) || current
+          : current);
 
         // Route deep-linking support for /documents/:id, /documents/:id/edit, /documents/:id/preview, /documents/:id/tracking
         const docMatch = routePath.match(/^\/documents\/([a-zA-Z0-9-]+)(\/(edit|preview|tracking))?$/);
@@ -234,11 +236,15 @@ export default function ClientDashboard({ serviceRoute = null }: ClientDashboard
     }
   }
 
-  async function runTransition(doc: Document, stage: 'sent_soft_copy' | 'out_for_delivery') {
+  async function runTransition(doc: Document, stage: 'sent_soft_copy') {
     try {
-      const formData = (doc?.form_data || {}) as Record<string, unknown>;
-      const recipientEmail = (formData?.recipientEmail as string | undefined) || undefined;
-      const recipientPhone = (formData?.recipientPhone as string | undefined) || undefined;
+      const formData = doc.form_data;
+      const recipientEmail = 'recipientEmail' in formData && typeof formData.recipientEmail === 'string'
+        ? formData.recipientEmail
+        : undefined;
+      const recipientPhone = 'recipientPhone' in formData && typeof formData.recipientPhone === 'string'
+        ? formData.recipientPhone
+        : undefined;
       await apiDocumentTransition(doc.id, {
         stage,
         recipient_email: recipientEmail,
@@ -258,8 +264,7 @@ export default function ClientDashboard({ serviceRoute = null }: ClientDashboard
         provider: 'leegality',
         signers: [{ role: 'client', name: user?.email || 'Client', email: user?.email || undefined }],
       });
-      await apiDocumentTransition(doc.id, { stage: 'signed' });
-      showToast('E-sign request created and stage moved to signed', 'success');
+      showToast('E-sign request submitted. The document will remain unsigned until the provider confirms signing and returns the signed PDF.', 'success');
       await loadDocuments(search);
     } catch (error) {
       showToast(error instanceof Error ? error.message : t('errors.esignFailed'), 'error');

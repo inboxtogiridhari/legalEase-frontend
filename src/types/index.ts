@@ -96,6 +96,7 @@ export interface SupportTicket {
 export interface Document {
   id: string;
   client_id: string;
+  client_email?: string | null;
   document_type: 'legal_notice' | 'rent_agreement' | 'affidavit';
   notice_subtype?: string | null;
   status:
@@ -192,6 +193,8 @@ export interface LegalNoticeData {
   dishonourDate?: string;
   dishonourReason?: string;
   returnMemoDate?: string;
+  bankInformationReceivedDate?: string;
+  noticeDate?: string;
   underlyingLiability?: string;
   demandAmount?: string;
   // Tenant eviction

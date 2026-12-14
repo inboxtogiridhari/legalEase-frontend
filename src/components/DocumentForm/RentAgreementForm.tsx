@@ -115,7 +115,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               type="text"
               value={data.leasePeriod}
               onChange={(e) => updateField('leasePeriod', e.target.value)}
-              placeholder="e.g., 11 months"
+              placeholder="Enter the agreed term"
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />

@@ -28,14 +28,19 @@ function normalizeHtmlDocument(html: string) {
         -webkit-print-color-adjust: exact;
       }
       .legal-page {
-        width: 100%;
-        max-width: 8.27in;
-        min-height: 11.69in;
+        width: 210mm;
+        max-width: 100%;
+        min-height: 297mm;
         margin: 0 auto;
-        padding: clamp(24px, 8vw, 1in) clamp(20px, 7vw, 1in) clamp(24px, 8vw, 1in) clamp(24px, 10vw, 1.5in);
+        padding: 1in 1in 1in 1.5in;
         background: white;
         position: relative;
         box-shadow: none;
+      }
+      .legal-page .legal-notice-renderer {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
       }
       .court-title {
         font-size: 16pt;
@@ -126,10 +131,8 @@ function normalizeHtmlDocument(html: string) {
         .no-print {
           display: none !important;
         }
-        /* Ensure no awkward splits */
-        p, .numbered-para, .signature-block, .witness-section {
-          page-break-inside: avoid;
-        }
+        p, .numbered-para { orphans: 3; widows: 3; }
+        .signature-block, .witness-section { page-break-inside: avoid; }
       }
       
       /* Signature & Seal Styling */
@@ -168,6 +171,7 @@ function normalizeHtmlDocument(html: string) {
 
   // If it's already a full HTML, we wrap it in our legal-page container
   const content = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(source)?.[1] || source;
+  const rendererOwnsPageMargins = /class=["'][^"']*\blegal-notice-renderer\b/i.test(content);
 
   return `
     <html>
@@ -176,7 +180,7 @@ function normalizeHtmlDocument(html: string) {
         ${baseStyle}
       </head>
       <body>
-        <div class="legal-page">
+        <div class="legal-page" ${rendererOwnsPageMargins ? 'style="padding:0"' : ''}>
           ${content}
         </div>
       </body>
@@ -236,6 +240,7 @@ export default function LegalPaperPreview({ html, title }: LegalPaperPreviewProp
             }}
             title={title}
             srcDoc={srcDoc}
+            sandbox="allow-same-origin"
             scrolling="no"
             className="block w-full border-0 bg-white"
             style={{ height: `${height}px` }}

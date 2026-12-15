@@ -20,9 +20,10 @@ function validatePassword(value: string, isSignup: boolean) {
 interface AuthPageProps {
   onBackToLanding?: () => void;
   onOpenAdmin?: () => void;
+  isModal?: boolean;
 }
 
-export default function AuthPage({ onBackToLanding, onOpenAdmin }: AuthPageProps) {
+export default function AuthPage({ onBackToLanding, onOpenAdmin, isModal = false }: AuthPageProps) {
   const [mode, setMode] = useState<'login' | 'signup' | 'otp' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -166,10 +167,12 @@ export default function AuthPage({ onBackToLanding, onOpenAdmin }: AuthPageProps
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 relative overflow-hidden">
+    <div className={isModal
+      ? 'w-full bg-slate-50 flex flex-col items-center justify-center p-4 relative overflow-hidden'
+      : 'min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 relative overflow-hidden'}>
       {/* Background accents matching landing page */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-brand-100/50 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-amber-100/50 blur-[120px] rounded-full pointer-events-none" />
+      {!isModal && <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-brand-100/50 blur-[120px] rounded-full pointer-events-none" />}
+      {!isModal && <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-amber-100/50 blur-[120px] rounded-full pointer-events-none" />}
 
       <div className="w-full max-w-md relative z-10">
         {onBackToLanding && (

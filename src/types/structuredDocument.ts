@@ -72,11 +72,24 @@ export interface DocumentMeta {
   requiresLawyerReview: boolean;
   generatedFrom: string;
   hasAnnexures: boolean;
+  stampDuty?: StampDutyEstimate | null;
+}
+
+export interface StampDutyEstimate {
+  state: string;
+  document_type: string;
+  rent_amount: number;
+  lease_months: number;
+  stamp_duty_percent: number;
+  notary_fee: number;
+  estimated_stamp_duty: number;
+  currency: string;
 }
 
 export interface StructuredLegalNoticeDocument {
   documentType: string;
   noticeType: string;
+  header: string;
   jurisdiction: string;
   state: string;
   city: string;
@@ -86,6 +99,7 @@ export interface StructuredLegalNoticeDocument {
   recipient: RecipientDetails;
   subject: string;
   facts: FactParagraph[];
+  causeOfAction: string;
   demands: DemandItem[];
   compliancePeriod: string;
   consequences: string;

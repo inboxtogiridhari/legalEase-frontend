@@ -39,7 +39,8 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
       {currentStep === 1 && (
         <>
           <div>
-            <h3 className="text-xl font-semibold text-slate-900 mb-4">Notice Type + Sender Details</h3>
+            <h3 className="text-xl font-semibold text-slate-900 mb-2">{t('forms.noticeSenderDetails')}</h3>
+            <p className="mb-4 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('legalNotice.noticeType')}</label>
@@ -69,6 +70,7 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.senderName')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('legalNotice.senderAddress')}</label>
@@ -79,6 +81,7 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.senderAddress')}</p>
           </div>
         </>
       )}
@@ -86,7 +89,8 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
       {currentStep === 2 && (
         <>
           <div>
-            <h3 className="text-xl font-semibold text-slate-900 mb-4">Recipient Details</h3>
+            <h3 className="text-xl font-semibold text-slate-900 mb-2">{t('forms.recipientDetails')}</h3>
+            <p className="mb-4 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('legalNotice.recipientName')}</label>
@@ -97,6 +101,7 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.recipientName')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('legalNotice.recipientAddress')}</label>
@@ -107,6 +112,7 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.recipientAddress')}</p>
           </div>
         </>
       )}
@@ -114,7 +120,8 @@ export default function LegalNoticeForm({ data, onChange, currentStep }: LegalNo
       {currentStep === 3 && (
         <>
           <div>
-            <h3 className="text-xl font-semibold text-slate-900 mb-4">Matter Facts</h3>
+            <h3 className="text-xl font-semibold text-slate-900 mb-2">{t('forms.matterFacts')}</h3>
+            <p className="mb-4 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
           </div>
 
           {data.noticeType === 'cheque_bounce' && (

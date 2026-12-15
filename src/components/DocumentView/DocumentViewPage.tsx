@@ -3,6 +3,7 @@ import { ArrowLeft, Printer, Download, FileText, Send, MessageSquare } from 'luc
 import { Document } from '../../types';
 import { mapDocumentStatus, getNextAction } from '../../utils/documentLifecycle';
 import { DocumentTracking } from '../DocumentTracking/DocumentTracking';
+import LegalNoticeTemplate from '../DocumentPreview/LegalNoticeTemplate';
 import { apiDocumentQueryReply, apiGetDocumentPreviewPdf } from '../../lib/api';
 import { useToast } from '../Toast/ToastProvider';
 
@@ -231,8 +232,11 @@ export function DocumentViewPage({ document, onClose, onContinueEditing, onReloa
               {pdfLoading ? (
                 <div className="flex min-h-[360px] items-center justify-center text-sm text-slate-600">Loading document PDF…</div>
               ) : pdfError ? (
-                <div role="alert" className="flex min-h-[360px] flex-col items-center justify-center gap-3 p-6 text-sm text-red-800">
+                <div role="alert" className="space-y-4 p-6 text-sm text-red-800">
                   <p>{pdfError}</p>
+                  {document.document_type === 'legal_notice' && pdfError.includes('missing mandatory information') && (
+                    <LegalNoticeTemplate document={document} />
+                  )}
                   <button
                     onClick={() => setPdfAttempt((attempt) => attempt + 1)}
                     className="rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-900 hover:bg-red-50"

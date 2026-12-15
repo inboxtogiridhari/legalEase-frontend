@@ -1,6 +1,6 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Save, Truck, MessageSquare } from 'lucide-react';
-import { apiApproveDispatch, apiDocumentQuery, apiDocumentUpdate } from '../../lib/api';
+import { apiApproveDispatch, apiDocumentQuery, apiDocumentUpdate, apiGetDocumentPreviewPdf } from '../../lib/api';
 import { Document } from '../../types';
 import { useToast } from '../Toast/ToastProvider';
 import type { FormLiftDocumentEditorHandle } from './FormLiftDocumentEditor';
@@ -29,18 +29,49 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
   const [approving, setApproving] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [querying, setQuerying] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [previewAttempt, setPreviewAttempt] = useState(0);
+  const isEditableReview = ['lawyer_review', 'pending_review'].includes(document.status);
 
   const clientProfile = document.client_profile;
   const formData = (document.form_data && typeof document.form_data === 'object'
     ? document.form_data
     : {}) as Record<string, unknown>;
-  const queryTimeline = useMemo(
-    () =>
+  const [queryTimeline, setQueryTimeline] = useState(() =>
       [...(document.timeline_events || [])]
         .filter((event) => ['query', 'query_reply'].includes(event.stage))
         .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
-    [document.timeline_events],
   );
+
+  useEffect(() => {
+    if (isEditableReview) return;
+
+    let active = true;
+    let objectUrl = '';
+    setPreviewUrl('');
+    setPreviewError('');
+    setPreviewLoading(true);
+    apiGetDocumentPreviewPdf(document.id)
+      .then((bytes) => {
+        if (!bytes.byteLength) throw new Error('The server returned an empty PDF.');
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        if (active) setPreviewUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      })
+      .catch((error: unknown) => {
+        if (active) setPreviewError(error instanceof Error ? error.message : 'Failed to load the document PDF.');
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [document.id, isEditableReview, previewAttempt]);
   const chequeBounceErrors = useMemo(() => {
     if (document.document_type !== 'legal_notice' || document.notice_subtype !== 'cheque_bounce') return [];
     const fieldErrors = validateLegalNoticeFields(formData, 'cheque_bounce').map((error) => error.message);
@@ -261,6 +292,13 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     setQuerying(true);
     try {
       await apiDocumentQuery(document.id, { message });
+      setQueryTimeline((current) => [...current, {
+        id: `query-${Date.now()}`,
+        stage: 'query',
+        actor: 'lawyer',
+        at: new Date().toISOString(),
+        metadata: { message },
+      }]);
       setLawyerNotes((current) => current ? `${current}\n\nFollow-up query: ${message}` : `Follow-up query: ${message}`);
       showToast('Query sent to client', 'success');
     } catch (error) {
@@ -277,7 +315,9 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
     error: 'Save failed',
   }[editorSaveState];
   const hasChangesRequest = (document.timeline_events || []).some((event) => event.stage === 'changes_requested');
-  const reviewStatusLabel = hasChangesRequest ? 'Draft · changes requested' : `Draft · ${document.status.replace(/_/g, ' ')}`;
+  const reviewStatusLabel = isEditableReview
+    ? hasChangesRequest ? 'Draft · changes requested' : `Draft · ${document.status.replace(/_/g, ' ')}`
+    : `Approved · ${document.status.replace(/_/g, ' ')}`;
 
   return (
     <div className="w-full min-w-0 space-y-3">
@@ -294,28 +334,36 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
             {clientProfile?.full_name || document.client_email || 'Client'} · {reviewStatusLabel}
           </p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-          editorSaveState === 'error' ? 'bg-red-100 text-red-800'
-            : editorSaveState === 'dirty' ? 'bg-amber-100 text-amber-900'
-              : 'bg-emerald-100 text-emerald-800'
-        }`} aria-live="polite">
-          {saveStateLabel} · revision {editorVersion}
-        </span>
+        {isEditableReview && (
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+            editorSaveState === 'error' ? 'bg-red-100 text-red-800'
+              : editorSaveState === 'dirty' ? 'bg-amber-100 text-amber-900'
+                : 'bg-emerald-100 text-emerald-800'
+          }`} aria-live="polite">
+            {saveStateLabel} · revision {editorVersion}
+          </span>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={handleSave} disabled={savingReview || dispatching || approving || requestingChanges} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
-            <Save className="h-4 w-4" />
-            {savingReview ? 'Saving…' : 'Save Review'}
-          </button>
+          {isEditableReview && (
+            <button onClick={handleSave} disabled={savingReview || dispatching || approving || requestingChanges} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+              <Save className="h-4 w-4" />
+              {savingReview ? 'Saving…' : 'Save Review'}
+            </button>
+          )}
           <button onClick={handleQueryClient} disabled={querying} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
             <MessageSquare className="h-4 w-4" />
             {querying ? 'Sending…' : 'Query Client'}
           </button>
-          <button onClick={handleRequestChanges} disabled={requestingChanges || approving || dispatching || savingReview} className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50">
-            {requestingChanges ? 'Requesting…' : 'Request Changes'}
-          </button>
-          <button onClick={handleApprove} disabled={approving || dispatching || requestingChanges || savingReview || chequeBounceErrors.length > 0} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
-            {approving ? 'Approving…' : 'Approve'}
-          </button>
+          {isEditableReview && (
+            <>
+              <button onClick={handleRequestChanges} disabled={requestingChanges || approving || dispatching || savingReview} className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50">
+                {requestingChanges ? 'Requesting…' : 'Request Changes'}
+              </button>
+              <button onClick={handleApprove} disabled={approving || dispatching || requestingChanges || savingReview || chequeBounceErrors.length > 0} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
+                {approving ? 'Approving…' : 'Approve'}
+              </button>
+            </>
+          )}
           <button onClick={handleApproveDispatch} disabled={!hasSignedPdfArtifact || dispatching || approving || requestingChanges || savingReview} title={hasSignedPdfArtifact ? undefined : 'Dispatch is unavailable until an e-sign provider returns a verified signed PDF'} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
             <Truck className="h-4 w-4" />
             {dispatching ? 'Dispatching…' : 'Dispatch Signed Copy'}
@@ -323,18 +371,67 @@ export default function DocumentReview({ document, onClose }: DocumentReviewProp
         </div>
       </header>
 
-      <Suspense fallback={<div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Loading FormLift…</div>}>
-        <FormLiftDocumentEditor
-          ref={editorRef}
-          documentId={document.id}
-          documentType={document.document_type}
-          lawyerNotes={lawyerNotes}
-          reviewPanel={reviewPanel}
-          onSaved={setEditorVersion}
-          onSaveStateChange={setEditorSaveState}
-          onError={(message) => showToast(message, 'error')}
-        />
-      </Suspense>
+      {isEditableReview ? (
+        <Suspense fallback={<div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Loading FormLift…</div>}>
+          <FormLiftDocumentEditor
+            ref={editorRef}
+            documentId={document.id}
+            documentType={document.document_type}
+            lawyerNotes={lawyerNotes}
+            reviewPanel={reviewPanel}
+            onSaved={setEditorVersion}
+            onSaveStateChange={setEditorSaveState}
+            onError={(message) => showToast(message, 'error')}
+          />
+        </Suspense>
+      ) : (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+            This document has already been approved. It is available here for reference; use Query Client if you need further clarification.
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+            {previewLoading ? (
+              <div className="flex min-h-[360px] items-center justify-center text-sm text-slate-600">Loading approved document…</div>
+            ) : previewError ? (
+              <div role="alert" className="space-y-3 p-6 text-sm text-red-800">
+                <p>{previewError}</p>
+                <button
+                  onClick={() => setPreviewAttempt((attempt) => attempt + 1)}
+                  className="rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-900 hover:bg-red-50"
+                >
+                  Retry PDF
+                </button>
+              </div>
+            ) : previewUrl ? (
+              <iframe
+                title={`${document.document_type.replace(/_/g, ' ')} approved PDF`}
+                src={previewUrl}
+                className="h-[78vh] min-h-[600px] w-full bg-white"
+              />
+            ) : null}
+          </div>
+          {document.lawyer_notes && (
+            <section className="rounded-xl border border-slate-200 bg-white p-4">
+              <h3 className="font-semibold text-slate-900">Lawyer notes</h3>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{document.lawyer_notes}</p>
+            </section>
+          )}
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="font-semibold text-slate-900">Query thread</h3>
+            {queryTimeline.length ? (
+              <ol className="mt-3 space-y-2">
+                {queryTimeline.map((event) => (
+                  <li key={event.id} className="rounded-lg bg-slate-50 p-3">
+                    <p className="text-xs font-semibold uppercase text-slate-500">{event.stage === 'query_reply' ? 'Client reply' : 'Lawyer query'}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(event.metadata?.message || '')}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">{new Date(event.at).toLocaleString()}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="mt-2 text-sm text-slate-500">No clarification thread yet.</p>}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

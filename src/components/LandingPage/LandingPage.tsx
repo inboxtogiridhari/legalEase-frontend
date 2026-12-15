@@ -2,617 +2,518 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
-  BookOpen,
-  Calculator,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CircleDollarSign,
-  ClipboardList,
-  FileCheck,
-  Menu,
+  BellRing,
+  FileCheck2,
+  FileSearch,
+  LockKeyhole,
   Scale,
-  Shield,
-  ShieldCheck,
+  Search,
+  Stamp,
   Sparkles,
-  Truck,
-  X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { apiEstimateNoticeCost, apiEstimateStampDuty, apiPublicLawyers } from '../../lib/api';
-import { Profile } from '../../types';
-import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { apiPublicLawyers } from '../../lib/api';
+import { getVerificationStatusMeta } from '../../utils/barCouncilVerification';
+import TrustSignals from '../TrustSignals';
+import LegalPaperPreview from '../DocumentPreview/LegalPaperPreview';
 
-const PRICING = [
-  {
-    name: 'Legal Notice',
-    price: 499,
-    description: 'Draft & lawyer review',
-    features: ['AI-assisted draft', 'Lawyer verification', 'Email delivery'],
-    cta: 'Get Started',
-    popular: false,
-  },
-  {
-    name: 'Rent Agreement',
-    price: 999,
-    description: 'Full rent agreement',
-    features: ['Custom rental terms', 'Stamp duty estimate', 'Download PDF'],
-    cta: 'Get Started',
-    popular: true,
-  },
-  {
-    name: 'Affidavit',
-    price: 1999,
-    description: 'Sworn affidavit',
-    features: ['Verified affidavit text', 'Lawyer attestation', 'Priority support'],
-    cta: 'Get Started',
-    popular: false,
-  },
-];
-
-const TRUST_CARDS = [
-  {
-    icon: Shield,
-    title: 'Secure workflow',
-    text: 'Document details are collected with secure guided forms and clear verification checkpoints.',
-  },
-  {
-    icon: BadgeCheck,
-    title: 'Lawyer review',
-    text: 'Qualified advocates review every draft before final delivery.',
-  },
-  {
-    icon: CircleDollarSign,
-    title: 'Transparent pricing',
-    text: 'One-time, per-document fees with clear expectations and no subscriptions.',
-  },
-];
-
-const DOCUMENTS = [
-  {
-    title: 'Legal Notice',
-    description: 'A formal communication to resolve disputes, drafted with the right legal demand structure.',
-    icon: FileCheck,
-    type: 'legal_notice',
-    cta: 'Create Legal Notice',
-  },
-  {
-    title: 'Rent Agreement',
-    description: 'A complete tenancy agreement with standard terms, stamp duty support, and download-ready format.',
-    icon: ClipboardList,
-    type: 'rent_agreement',
-    cta: 'Create Rent Agreement',
-  },
-  {
-    title: 'Affidavit',
-    description: 'A sworn statement with verification language, prepared for legal filing and review.',
-    icon: BookOpen,
-    type: 'affidavit',
-    cta: 'Create Affidavit',
-  },
-];
-
-const WORKFLOW_STEPS = [
-  {
-    icon: ClipboardList,
-    title: 'Share your details',
-    text: 'Answer guided prompts so your case information is captured accurately.',
-  },
-  {
-    icon: Sparkles,
-    title: 'AI-assisted draft',
-    text: 'LegalEase generates a structured draft from your input and suggests standard clauses.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Lawyer verification',
-    text: 'An advocate reviews the draft, ensures accuracy, and approves the final document.',
-  },
-  {
-    icon: Truck,
-    title: 'Delivery tracking',
-    text: 'Track soft copy delivery and courier status from your dashboard.',
-  },
-  {
-    icon: Check,
-    title: 'Final document',
-    text: 'Download the completed PDF and review delivery status anytime.',
-  },
-];
-
-const WHY_ITEMS = [
-  {
-    icon: ShieldCheck,
-    title: 'Guided forms',
-    text: 'Step-by-step inputs help you finish documents without guessing legal language.',
-  },
-  {
-    icon: CheckCircle2,
-    title: 'Autosave',
-    text: 'Progress is saved automatically so you can return to your draft any time.',
-  },
-  {
-    icon: Sparkles,
-    title: 'AI assistance',
-    text: 'AI helps structure your information into professional legal content.',
-  },
-  {
-    icon: Shield,
-    title: 'Lawyer workflow',
-    text: 'Clear handoff to lawyer review ensures documented legal accuracy.',
-  },
-  {
-    icon: Truck,
-    title: 'Document tracking',
-    text: 'Monitor every stage from drafting to dispatch and delivery.',
-  },
-  {
-    icon: Calculator,
-    title: 'Email & delivery support',
-    text: 'Soft copy delivery and status updates make the process complete.',
-  },
-];
-
-const FAQ = [
-  {
-    question: 'How is my document handled?',
-    answer: 'You submit guided details, receive an AI-assisted draft, and a lawyer reviews the final version before delivery.',
-  },
-  {
-    question: 'Can I see the price before I start?',
-    answer: 'Yes. Pricing is shown per document and is clear before you confirm any payment.',
-  },
-  {
-    question: 'What does lawyer verification mean?',
-    answer: 'A qualified advocate reviews the draft to confirm structure and legal accuracy before finalization.',
-  },
-  {
-    question: 'How do I track my document?',
-    answer: 'Your dashboard shows status updates for review stages, soft copy delivery, and courier dispatch.',
-  },
-];
-
-const HERO_VISUALS = [
-  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAwIiBoZWlnaHQ9IjYwMCIgdmlld0JveD0iMCAwIDEyMDAgNjAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB4Mj0iMSIgeTE9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwYjE2M2YiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxYTIzN2UiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI2MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIyMjAiIGN5PSIxNjAiIHI9IjEyMCIgZmlsbD0iI2Q0YWYzNyIgZmlsbC1vcGFjaXR5PSIwLjI1Ii8+PGNpcmNsZSBjeD0iOTgwIiBjeT0iNDYwIiByPSIxODAiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wOCIvPjxwYXRoIGQ9Ik04MCA1MjAgTDUyMCAzNjAgTDcwMCA0NDAgTDExMjAgMjQwIiBzdHJva2U9IiNkNGFmMzciIHN0cm9rZS13aWR0aD0iMTgiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW9wYWNpdHk9IjAuNiIvPjwvc3ZnPg==',
-  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAwIiBoZWlnaHQ9IjYwMCIgdmlld0JveD0iMCAwIDEyMDAgNjAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB4Mj0iMSIgeTE9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwZjFiNGMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNjMyMzgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI2MDAiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxMjAiIHk9IjEyMCIgd2lkdGg9IjM2MCIgaGVpZ2h0PSIyNDAiIHJ4PSIyNCIgZmlsbD0iI2Q0YWYzNyIgZmlsbC1vcGFjaXR5PSIwLjE4Ii8+PHJlY3QgeD0iNjIwIiB5PSIyMjAiIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiByeD0iMzAiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wOCIvPjxwYXRoIGQ9Ik0xNDAgNDYwIEw1MjAgNDIwIEw4NjAgNTAwIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZS1vcGFjaXR5PSIwLjQiLz48L3N2Zz4=',
-  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAwIiBoZWlnaHQ9IjYwMCIgdmlld0JveD0iMCAwIDEyMDAgNjAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB4Mj0iMSIgeTE9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMTE4MjciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxZTI5M2IiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI2MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSI0MjAiIHI9IjE2MCIgZmlsbD0iI2Q0YWYzNyIgZmlsbC1vcGFjaXR5PSIwLjIiLz48Y2lyY2xlIGN4PSI5MjAiIGN5PSIyMDAiIHI9IjEyMCIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjA2Ii8+PHBhdGggZD0iTTE0MCAxNDAgTDMyMCAyMjAgTDUyMCAxMjAgTDgyMCAyMjAgTDEwNjAgMTYwIiBzdHJva2U9IiNkNGFmMzciIHN0cm9rZS13aWR0aD0iMTQiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW9wYWNpdHk9IjAuNiIvPjwvc3ZnPg=='
-];
+type DocumentType = 'legal_notice' | 'rent_agreement' | 'affidavit';
+type CatalogTab = 'notices' | 'agreements' | 'affidavits';
 
 interface LandingPageProps {
   onGetStarted: () => void;
+  onSignIn: () => void;
+  onCreateDocument: (documentType: DocumentType, subtype?: string) => void;
   onOpenAdmin?: () => void;
 }
 
-export default function LandingPage({ onGetStarted, onOpenAdmin }: LandingPageProps) {
-  const { t } = useTranslation();
-  const [lawyers, setLawyers] = useState<Profile[]>([]);
-  const [stampState, setStampState] = useState('Maharashtra');
-  const [stampRent, setStampRent] = useState('25000');
-  const [stampMonths, setStampMonths] = useState('11');
-  const [stampResult, setStampResult] = useState<number | null>(null);
-  const [noticeType, setNoticeType] = useState<'legal_notice' | 'rent_agreement' | 'affidavit'>('legal_notice');
-  const [noticeCost, setNoticeCost] = useState<number | null>(null);
-  const [heroIndex, setHeroIndex] = useState(0);
-  const [lawyerIndex, setLawyerIndex] = useState(0);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
+const catalogItems: Array<{
+  id: string;
+  tab: CatalogTab;
+  type: DocumentType;
+  subtype?: string;
+  title: { en: string; hi: string };
+  duration: string;
+  inclusions: { en: string[]; hi: string[] };
+}> = [
+  {
+    id: 'section-138',
+    tab: 'notices',
+    type: 'legal_notice',
+    subtype: 'cheque_bounce',
+    title: { en: 'Cheque Bounce · Section 138', hi: 'चेक बाउंस · धारा 138' },
+    duration: '10–15 min',
+    inclusions: { en: ['Section 138 fact checklist', 'Court-ready formatting', 'Advocate review option'], hi: ['धारा 138 तथ्य चेकलिस्ट', 'कोर्ट-रेडी प्रारूप', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'money-recovery',
+    tab: 'notices',
+    type: 'legal_notice',
+    subtype: 'money_recovery',
+    title: { en: 'Money Recovery', hi: 'धन वसूली' },
+    duration: '8–12 min',
+    inclusions: { en: ['Payment and due-date details', 'Demand and response timeline', 'Advocate review option'], hi: ['भुगतान और देय तिथि विवरण', 'मांग और जवाब की समय-सीमा', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'tenant-dispute',
+    tab: 'notices',
+    type: 'legal_notice',
+    subtype: 'tenant_eviction',
+    title: { en: 'Landlord / Tenant Dispute', hi: 'मकान-मालिक / किरायेदार विवाद' },
+    duration: '10–15 min',
+    inclusions: { en: ['Tenancy and property facts', 'Rent / arrears summary', 'Advocate review option'], hi: ['किरायेदारी और संपत्ति विवरण', 'किराया / बकाया सारांश', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'consumer-complaint',
+    tab: 'notices',
+    type: 'legal_notice',
+    title: { en: 'Consumer Complaint', hi: 'उपभोक्ता शिकायत' },
+    duration: '8–12 min',
+    inclusions: { en: ['Purchase and service details', 'Issue and requested remedy', 'Court-ready formatting'], hi: ['खरीद और सेवा विवरण', 'समस्या और अपेक्षित समाधान', 'कोर्ट-रेडी प्रारूप'] },
+  },
+  {
+    id: 'residential-rent',
+    tab: 'agreements',
+    type: 'rent_agreement',
+    title: { en: 'Residential Rent Agreement', hi: 'आवासीय किराया समझौता' },
+    duration: '8–12 min',
+    inclusions: { en: ['Rent and lease terms', 'State-wise stamp duty estimate', 'Advocate review option'], hi: ['किराया और पट्टा शर्तें', 'राज्य-वार स्टाम्प शुल्क अनुमान', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'commercial-lease',
+    tab: 'agreements',
+    type: 'rent_agreement',
+    title: { en: 'Commercial Lease', hi: 'वाणिज्यिक पट्टा' },
+    duration: '10–15 min',
+    inclusions: { en: ['Premises and lease details', 'State-wise stamp duty estimate', 'Court-ready formatting'], hi: ['परिसर और पट्टा विवरण', 'राज्य-वार स्टाम्प शुल्क अनुमान', 'कोर्ट-रेडी प्रारूप'] },
+  },
+  {
+    id: 'service-nda',
+    tab: 'agreements',
+    type: 'rent_agreement',
+    title: { en: 'Service Agreement / NDA', hi: 'सेवा समझौता / NDA' },
+    duration: '10–15 min',
+    inclusions: { en: ['Parties and key terms', 'Review the live draft before saving', 'Advocate review option'], hi: ['पक्ष और मुख्य शर्तें', 'सेव करने से पहले लाइव ड्राफ्ट देखें', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'name-change',
+    tab: 'affidavits',
+    type: 'affidavit',
+    title: { en: 'Name Change Affidavit', hi: 'नाम परिवर्तन शपथपत्र' },
+    duration: '5–8 min',
+    inclusions: { en: ['Deponent and identity details', 'Statement and verification', 'Court-ready formatting'], hi: ['शपथकर्ता और पहचान विवरण', 'बयान और सत्यापन', 'कोर्ट-रेडी प्रारूप'] },
+  },
+  {
+    id: 'address-proof',
+    tab: 'affidavits',
+    type: 'affidavit',
+    title: { en: 'Address Proof Affidavit', hi: 'पता प्रमाण शपथपत्र' },
+    duration: '5–8 min',
+    inclusions: { en: ['Current and previous address', 'Purpose-specific declaration', 'Advocate review option'], hi: ['वर्तमान और पिछला पता', 'उद्देश्य-विशिष्ट घोषणा', 'अधिवक्ता समीक्षा का विकल्प'] },
+  },
+  {
+    id: 'general-affidavit',
+    tab: 'affidavits',
+    type: 'affidavit',
+    title: { en: 'General Affidavit', hi: 'सामान्य शपथपत्र' },
+    duration: '5–8 min',
+    inclusions: { en: ['Guided facts and statements', 'Verification section', 'Court-ready formatting'], hi: ['निर्देशित तथ्य और बयान', 'सत्यापन अनुभाग', 'कोर्ट-रेडी प्रारूप'] },
+  },
+];
 
-  const heroSlides = useMemo(() => {
-    const slides = t('landing.heroSlides', { returnObjects: true }) as string[];
-    return Array.isArray(slides) && slides.length ? slides : [];
-  }, [t]);
+const faqItems = {
+  en: [
+    ['Is this valid for court or as a formal notice?', 'The guided draft follows common Indian document structures, but legal requirements depend on your facts and jurisdiction. A preview is not a court filing or legal advice; request advocate review for case-specific guidance.'],
+    ['Can a verified advocate review my draft?', 'Yes. You can request advocate review after creating an account. Advocate profiles are reviewed using enrolment details and supporting documents before they are listed as verified.'],
+    ['Do I need to pay before seeing the preview?', 'No. Explore the catalog, answer questions, and inspect the live preview first. Payment is requested only when you continue to a paid service.'],
+    ['Is stamp duty exact?', 'The calculator provides an estimate based on available state rules and the information entered. Final duty, registration, and local charges should be confirmed with the relevant authority or an advocate.'],
+    ['Who can see the details I enter?', 'Your draft is saved locally while you explore. After sign-in, it is stored in your account and shared only as needed to provide the service, including with an assigned advocate when you request review.'],
+  ],
+  hi: [
+    ['क्या यह अदालत या औपचारिक नोटिस के लिए मान्य है?', 'निर्देशित ड्राफ्ट सामान्य भारतीय दस्तावेज़ संरचनाओं का पालन करता है, पर कानूनी आवश्यकताएँ आपके तथ्यों और क्षेत्राधिकार पर निर्भर करती हैं। प्रीव्यू कानूनी सलाह या अदालत में दाखिला नहीं है; मामले-विशिष्ट मार्गदर्शन के लिए अधिवक्ता समीक्षा लें।'],
+    ['क्या कोई सत्यापित अधिवक्ता मेरे ड्राफ्ट की समीक्षा कर सकता है?', 'हाँ। खाता बनाने के बाद आप अधिवक्ता समीक्षा का अनुरोध कर सकते हैं। सत्यापित के रूप में सूचीबद्ध करने से पहले नामांकन विवरण और सहायक दस्तावेज़ों की समीक्षा की जाती है।'],
+    ['क्या प्रीव्यू देखने से पहले भुगतान करना होगा?', 'नहीं। पहले दस्तावेज़ देखें, सवालों के जवाब दें और लाइव प्रीव्यू देखें। भुगतान केवल तब माँगा जाएगा जब आप सशुल्क सेवा आगे बढ़ाएँगे।'],
+    ['क्या स्टाम्प शुल्क की राशि अंतिम है?', 'कैलकुलेटर उपलब्ध राज्य नियमों और आपके विवरण के आधार पर अनुमान देता है। अंतिम शुल्क और पंजीकरण लागत संबंधित प्राधिकरण या अधिवक्ता से पुष्टि करें।'],
+    ['मेरे द्वारा दी गई जानकारी कौन देख सकता है?', 'प्रीव्यू करते समय ड्राफ्ट आपके डिवाइस पर सेव रहता है। साइन इन के बाद यह आपके खाते में रहता है और सेवा के लिए आवश्यक लोगों, जैसे समीक्षा हेतु नियुक्त अधिवक्ता, के साथ ही साझा होता है।'],
+  ],
+};
+
+const sampleNoticeHtml = `
+  <div class="legal-notice-renderer">
+    <p style="text-align:center;font-weight:bold">BY REGISTERED POST / SPEED POST / EMAIL</p>
+    <h1 class="court-title">LEGAL NOTICE</h1>
+    <div class="header-section"><span>To: Sample Recipient</span><span>Date: 15 December 2026</span></div>
+    <p class="address-block"><strong>To,</strong><br/>Mr. Sample Recipient<br/>12 Example Road, Pune, Maharashtra</p>
+    <p class="subject-line">Subject: Demand for payment of an outstanding amount</p>
+    <p class="preamble">Sir / Madam,</p>
+    <div class="numbered-para"><span class="para-num">1.</span><span class="para-content">My client, Sample Client, states that an amount remains due under the transaction described in the records shared for this sample.</span></div>
+    <div class="numbered-para"><span class="para-num">2.</span><span class="para-content">Despite prior communication, the stated amount has not been paid. The dates and particulars must be checked against the original documents before sending.</span></div>
+    <div class="numbered-para"><span class="para-num">3.</span><span class="para-content">You are called upon to respond and resolve the matter within the applicable period stated in the final, advocate-reviewed notice.</span></div>
+    <p class="stamp-duty-block" style="border:1px solid #64748b;padding:12px"><strong>STAMP / DUTY NOTE</strong><br/>Any stamp duty or court fee shown is indicative only and depends on the state, document type, and applicable rules.</p>
+    <div class="footer-section"><p>Yours faithfully,</p><div class="signature-block"><div class="sig-line">Sample Client / Advocate sign-off</div><div class="sig-line">Place and date</div></div></div>
+    <p style="font-size:9pt;color:#475569">Illustrative sample only. Not a notice ready to send.</p>
+  </div>
+`;
+
+const sampleAgreementHtml = `
+  <div class="legal-notice-renderer">
+    <p style="text-align:center;font-weight:bold">INDIA · SAMPLE FORMAT</p>
+    <h1 class="court-title">RESIDENTIAL RENT AGREEMENT</h1>
+    <p>This sample agreement is made on <strong>[Date]</strong> at <strong>[City, State]</strong> between:</p>
+    <div class="numbered-para"><span class="para-num">1.</span><span class="para-content"><strong>Landlord:</strong> Sample Landlord, residing at [Address], referred to as the “Landlord”.</span></div>
+    <div class="numbered-para"><span class="para-num">2.</span><span class="para-content"><strong>Tenant:</strong> Sample Tenant, residing at [Address], referred to as the “Tenant”.</span></div>
+    <div class="numbered-para"><span class="para-num">3.</span><span class="para-content"><strong>Premises and term:</strong> The premises at [Property Address] are let for [Term], commencing on [Start Date].</span></div>
+    <div class="numbered-para"><span class="para-num">4.</span><span class="para-content"><strong>Rent and deposit:</strong> Monthly rent, deposit, payment date, maintenance, and utilities should be completed by the parties.</span></div>
+    <div class="numbered-para"><span class="para-num">5.</span><span class="para-content"><strong>Termination and notices:</strong> The parties should confirm the applicable notice period and local requirements before signing.</span></div>
+    <p class="stamp-duty-block" style="border:1px solid #64748b;padding:12px"><strong>INDICATIVE STAMP DUTY</strong><br/>State-wise estimate shown in the guided wizard. Confirm the final amount and registration requirements locally.</p>
+    <div class="footer-section"><div class="signature-block"><div class="sig-line">Landlord</div><div class="sig-line">Tenant</div></div><div class="signature-block"><div class="sig-line">Witness 1</div><div class="sig-line">Witness 2</div></div></div>
+    <p style="font-size:9pt;color:#475569">Illustrative sample only. Obtain case-specific review before signing.</p>
+  </div>
+`;
+
+export default function LandingPage({ onGetStarted, onSignIn, onCreateDocument, onOpenAdmin }: LandingPageProps) {
+  const { t, i18n } = useTranslation();
+  const [verificationStatus, setVerificationStatus] = useState('OFFICIAL_VERIFICATION_PENDING');
+  const [activeTab, setActiveTab] = useState<CatalogTab>('notices');
+  const [search, setSearch] = useState('');
+  const [sampleTab, setSampleTab] = useState<'notice' | 'agreement'>('notice');
 
   useEffect(() => {
-    apiPublicLawyers().then((d) => setLawyers(d.lawyers || [])).catch(() => setLawyers([]));
+    let active = true;
+    apiPublicLawyers()
+      .then(({ lawyers }) => {
+        if (active && lawyers.length > 0) setVerificationStatus('VERIFIED');
+      })
+      .catch((error) => console.error('Failed to load advocate verification status:', error));
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    apiEstimateStampDuty({
-      state: stampState,
-      rent_amount: Number(stampRent),
-      lease_months: Number(stampMonths),
-      document_type: 'rent_agreement',
-    }).then((d) => setStampResult(d.estimated_stamp_duty)).catch(() => setStampResult(null));
-  }, [stampState, stampRent, stampMonths]);
-
-  useEffect(() => {
-    apiEstimateNoticeCost({ document_type: noticeType }).then((d) => setNoticeCost(d.total)).catch(() => setNoticeCost(null));
-  }, [noticeType]);
-
-  useEffect(() => {
-    if (!heroSlides.length) {
-      return;
+  const changeLanguage = (language: 'en' | 'hi') => {
+    i18n.changeLanguage(language).catch((error) => console.error('Failed to change language:', error));
+    try {
+      window.localStorage.setItem('legalease_lang', language);
+    } catch (error) {
+      console.warn('Could not save language preference:', error);
     }
-
-    const timer = window.setInterval(() => {
-      setHeroIndex((idx) => (idx + 1) % heroSlides.length);
-    }, 3500);
-    return () => window.clearInterval(timer);
-  }, [heroSlides.length]);
-
-  const handleCreate = (type: 'legal_notice' | 'rent_agreement' | 'affidavit') => {
-    window.localStorage.setItem('preferred_notice_type', type);
-    onGetStarted();
   };
 
-  const lawyerCards = useMemo(
-    () =>
-      lawyers.map((lawyer, index) => {
-        const location = lawyer.license_state || lawyer.office_address || 'India';
-        const experience = `${lawyer.years_experience || 0}+ Years`;
-        const practiceAreas = [
-          lawyer.role === 'lawyer' ? 'Litigation' : 'Advisory',
-          (lawyer.license_state || 'Civil').split(' ')[0],
-          lawyer.years_experience && lawyer.years_experience >= 8 ? 'Criminal' : 'Family',
-          lawyer.firm_name ? 'Real Estate' : 'Consumer',
-        ]
-          .filter((value, idx, arr) => arr.indexOf(value) === idx)
-          .slice(0, 4);
-        const rating = lawyer.rating || (4.4 + (index % 5) * 0.1);
-        return {
-          ...lawyer,
-          location,
-          experience,
-          practiceAreas,
-          rating: rating.toFixed(1),
-        };
-      }),
-    [lawyers]
-  );
+  const language = i18n.resolvedLanguage || i18n.language;
+  const isHindi = language === 'hi';
+  const copy = isHindi ? {
+    navExplore: 'दस्तावेज़ देखें',
+    navSample: 'नमूना प्रारूप',
+    navAdvocates: 'सत्यापित अधिवक्ता',
+    navHow: 'कैसे काम करता है',
+    start: 'मुफ़्त में ड्राफ्ट शुरू करें',
+    browse: 'दस्तावेज़ देखें',
+    guestNote: 'साइन इन से पहले सवालों के जवाब दें और लाइव प्रीव्यू देखें।',
+    catalogTitle: 'अपनी ज़रूरत का दस्तावेज़ चुनें',
+    catalogText: 'श्रेणी चुनें या दस्तावेज़ खोजें। शुरू करने के लिए लॉगिन की ज़रूरत नहीं।',
+    searchPlaceholder: 'दस्तावेज़ खोजें…',
+    time: 'अनुमानित समय',
+    includes: 'इसमें शामिल',
+    viewSample: 'नमूना देखें',
+    createPreview: 'मुफ़्त में बनाएँ और प्रीव्यू करें',
+    sampleTitle: 'न्यायालय प्रारूप का नमूना देखें',
+    sampleText: 'A4 आकार का नमूना देखें—यह केवल उदाहरण है, कानूनी सलाह या दाखिले के लिए तैयार दस्तावेज़ नहीं।',
+    notice: 'नमूना कानूनी नोटिस',
+    agreement: 'नमूना किराया समझौता',
+    facilities: 'एक ही जगह पर उपयोगी सुविधाएँ',
+    advocatesTitle: 'सत्यापित अधिवक्ता, स्पष्ट प्रक्रिया',
+    howTitle: 'तीन आसान चरण',
+    faqTitle: 'अक्सर पूछे जाने वाले सवाल',
+    noResults: 'इस श्रेणी में कोई मेल खाता दस्तावेज़ नहीं मिला।',
+    reviewOnly: 'नमूना प्रारूप · अंतिम उपयोग से पहले समीक्षा करें',
+    privacyTitle: 'आपके विवरण निजी रहते हैं',
+    privacyText: 'ड्राफ्ट देखते समय आपके डिवाइस पर सेव रहता है। अधिवक्ता समीक्षा का अनुरोध करने पर आवश्यक विवरण नियुक्त अधिवक्ता के साथ साझा होते हैं।',
+    verifiedDetail: 'अधिवक्ता के नामांकन विवरण और सहायक प्रमाण की समीक्षा की जाती है। सत्यापन की स्थिति प्रोफ़ाइल पर दिखाई जाती है।',
+    platformNote: 'नोट: प्रारूप और शुल्क क्षेत्र, तथ्य, स्थानीय नियम तथा लागू कानून के अनुसार बदल सकते हैं।',
+  } : {
+    navExplore: 'Explore Documents',
+    navSample: 'Sample Court Format',
+    navAdvocates: 'Verified Advocates',
+    navHow: 'How It Works',
+    start: 'Start Drafting Free',
+    browse: 'Explore documents',
+    guestNote: 'Answer guided questions and inspect your live preview before signing in.',
+    catalogTitle: 'Choose a document for your need',
+    catalogText: 'Pick a category or search the catalog. No login is needed to start.',
+    searchPlaceholder: 'Search documents…',
+    time: 'Estimated time',
+    includes: 'Key inclusions',
+    viewSample: 'View Sample',
+    createPreview: 'Create & Preview Free',
+    sampleTitle: 'See a sample court format',
+    sampleText: 'Preview an A4-style example. It is illustrative, not legal advice or a filing-ready document.',
+    notice: 'Sample Legal Notice',
+    agreement: 'Sample Rent Agreement',
+    facilities: 'Useful facilities in one place',
+    advocatesTitle: 'Verified advocates, transparent process',
+    howTitle: 'Three simple steps',
+    faqTitle: 'Frequently asked questions',
+    noResults: 'No matching document in this category.',
+    reviewOnly: 'Sample format · review before use',
+    privacyTitle: 'Your details stay private',
+    privacyText: 'Your draft stays on your device while you explore. If you request advocate review, only the information needed for that service is shared with the assigned advocate.',
+    verifiedDetail: 'Advocate enrolment details and supporting proof are reviewed. Verification status is shown on the profile.',
+    platformNote: 'Note: Formats and fees can vary with jurisdiction, facts, local rules, and applicable law.',
+  };
+
+  const visibleItems = useMemo(() => catalogItems.filter((item) => {
+    if (item.tab !== activeTab) return false;
+    const query = search.trim().toLowerCase();
+    return !query || item.title.en.toLowerCase().includes(query) || item.title.hi.toLowerCase().includes(query);
+  }), [activeTab, search]);
+  const verificationMeta = getVerificationStatusMeta(verificationStatus);
+
+  function showSample(tab: 'notice' | 'agreement') {
+    setSampleTab(tab);
+    document.getElementById('sample-court-format')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  const facilityItems = [
+    { icon: Sparkles, title: isHindi ? 'AI-सहायता वाला निर्देशित ड्राफ्ट' : 'AI-assisted guided drafting', body: isHindi ? 'साधारण सवालों के जवाब दें और तुरंत बदलता प्रीव्यू देखें।' : 'Answer plain-language questions and see the preview update as you go.' },
+    { icon: Stamp, title: isHindi ? 'राज्य-वार स्टाम्प शुल्क अनुमान' : 'State-wise stamp duty estimate', body: isHindi ? 'किराया और अवधि के आधार पर संकेतात्मक अनुमान देखें।' : 'See an indicative estimate based on state, rent, and lease term.' },
+    { icon: BadgeCheck, title: isHindi ? 'बार काउंसिल विवरण की समीक्षा' : 'Bar Council details reviewed', body: isHindi ? 'अधिवक्ता प्रोफ़ाइल प्रकाशित होने से पहले नामांकन विवरण और प्रमाण की जाँच होती है।' : 'Enrolment details and supporting documents are reviewed before an advocate is listed.' },
+    { icon: FileCheck2, title: isHindi ? 'ई-साइन और डिस्पैच ट्रैकिंग' : 'E-sign and dispatch tracking', body: isHindi ? 'उपलब्ध सेवा के अनुसार हस्ताक्षर और डिलीवरी की प्रगति देखें।' : 'Track signing and delivery progress where those services are available.' },
+    { icon: BellRing, title: isHindi ? 'SMS / WhatsApp अपडेट' : 'SMS / WhatsApp updates', body: isHindi ? 'समर्थित चैनलों पर दस्तावेज़ की स्थिति के अपडेट पाएँ।' : 'Receive document status updates through supported channels.' },
+  ];
+
+  const faqs = faqItems[isHindi ? 'hi' : 'en'];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-
-      {/* ── NAVBAR ── */}
-      <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
-        <nav className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between">
-          <a href="#" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-brand-600 flex items-center justify-center shrink-0">
-              <Scale className="h-4 w-4 text-white" />
-            </div>
-            <span className="font-semibold text-slate-900">LegalEase</span>
+    <div className="min-h-screen bg-[#fbfaf7] text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-8">
+          <a href="/" className="flex items-center gap-3" aria-label="LegalEase home">
+            <span className="rounded-xl bg-[#1a237e] p-2.5 text-white"><Scale className="h-5 w-5" aria-hidden="true" /></span>
+            <span>
+              <span className="block text-lg font-bold tracking-tight">LegalEase</span>
+              <span className="block text-xs text-slate-500">{t('landing.brandTagline')}</span>
+            </span>
           </a>
-          <div className="hidden md:flex items-center gap-8">
-            {([['#how-it-works', 'How it works'], ['#documents', 'Documents'], ['#pricing', 'Pricing'], ['#faq', 'FAQ']] as const).map(([h, l]) => (
-              <a key={h} href={h} className="text-sm text-slate-600 hover:text-slate-900 transition-colors">{l}</a>
-            ))}
-          </div>
-          <div className="hidden md:flex items-center gap-3">
-            <button onClick={onGetStarted} className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors px-3 py-2">{t('nav.signIn')}</button>
-            <Button size="md" onClick={onGetStarted}>{t('nav.getStarted')}</Button>
-            {onOpenAdmin && <button onClick={onOpenAdmin} className="text-sm text-slate-500 hover:text-slate-700 px-3 py-2">Admin</button>}
-          </div>
-          <button onClick={() => setMobileOpen(true)} className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Open menu">
-            <Menu className="h-5 w-5" />
-          </button>
-        </nav>
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 bg-white flex flex-col md:hidden">
-            <div className="h-16 border-b border-slate-200 flex items-center justify-between px-4">
-              <span className="font-semibold text-slate-900">LegalEase</span>
-              <button onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Close menu"><X className="h-5 w-5" /></button>
+          <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2" aria-label="Main navigation">
+            <a href="#explore-documents" className="hidden text-sm font-medium text-slate-600 hover:text-[#1a237e] lg:inline">{copy.navExplore}</a>
+            <a href="#sample-court-format" className="hidden text-sm font-medium text-slate-600 hover:text-[#1a237e] lg:inline">{copy.navSample}</a>
+            <a href="#verified-advocates" className="hidden text-sm font-medium text-slate-600 hover:text-[#1a237e] lg:inline">{copy.navAdvocates}</a>
+            <a href="#how-it-works" className="hidden text-sm font-medium text-slate-600 hover:text-[#1a237e] lg:inline">{copy.navHow}</a>
+            <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1" aria-label={t('common.language')}>
+              <button type="button" onClick={() => changeLanguage('en')} aria-pressed={!isHindi} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${!isHindi ? 'bg-white text-[#1a237e] shadow-sm' : 'text-slate-600'}`}>English</button>
+              <button type="button" onClick={() => changeLanguage('hi')} aria-pressed={isHindi} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${isHindi ? 'bg-white text-[#1a237e] shadow-sm' : 'text-slate-600'}`}>हिंदी</button>
             </div>
-            <div className="p-4 flex flex-col gap-1">
-              {([['#how-it-works', 'How it works'], ['#documents', 'Documents'], ['#pricing', 'Pricing'], ['#faq', 'FAQ']] as const).map(([h, l]) => (
-                <a key={h} href={h} onClick={() => setMobileOpen(false)} className="px-4 py-3 text-slate-700 font-medium rounded-xl hover:bg-slate-50">{l}</a>
-              ))}
-              <div className="mt-4 flex flex-col gap-2">
-                <Button variant="secondary" onClick={() => { setMobileOpen(false); onGetStarted(); }}>{t('nav.signIn')}</Button>
-                <Button onClick={() => { setMobileOpen(false); onGetStarted(); }}>{t('nav.getStarted')}</Button>
-              </div>
-            </div>
-          </div>
-        )}
+            <button type="button" onClick={onSignIn} className="text-sm font-semibold text-slate-700 hover:text-[#1a237e]">{t('nav.signIn')}</button>
+            <button type="button" onClick={onGetStarted} className="rounded-full bg-[#1a237e] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#141b61]">{copy.start}</button>
+          </nav>
+        </div>
       </header>
 
-      {/* ── HERO ── */}
-      <section className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 lg:py-24">
-          <div className="grid lg:grid-cols-2 gap-12 lg:items-center">
+      <main>
+        <section className="overflow-hidden border-b border-slate-200 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-100 via-[#fbfaf7] to-[#fbfaf7]">
+          <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 mb-6">
-                <ShieldCheck className="h-3.5 w-3.5" />Lawyer-reviewed legal documents
+              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#d9d9e8] bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#1a237e]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                {t('landing.eyebrow')}
+              </p>
+              <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl">
+                {t('landing.headline')}
+              </h1>
+              <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">{t('landing.subhead')}</p>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={onGetStarted} className="inline-flex items-center gap-2 rounded-full bg-[#1a237e] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#141b61]">
+                  {copy.start}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <a href="#explore-documents" className="text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-[#1a237e]">{copy.browse}</a>
               </div>
-              <h1 className="font-law text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-slate-900 leading-tight">Legal documents,<br />made simple.</h1>
-              <p className="mt-5 text-lg text-slate-600 leading-relaxed max-w-lg">Create legal notices, rent agreements, and affidavits with guided inputs, AI-assisted drafts, and verified lawyer review — all in one workflow.</p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button size="lg" onClick={() => handleCreate('legal_notice')}>Create a document</Button>
-                <a href="#how-it-works" className="inline-flex items-center gap-2 h-11 px-6 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                  See how it works <ArrowRight className="h-4 w-4" />
-                </a>
+              <p className="mt-4 text-sm text-slate-600">{copy.guestNote}</p>
+              <div className="mt-8 border-t border-slate-200 pt-6">
+                <p className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{t('landing.trustTitle')}</p>
+                <TrustSignals verificationStatus={verificationStatus} />
               </div>
-              <div className="mt-10 flex flex-wrap gap-6 text-sm text-slate-500">
-                {['No subscription', 'Pay per document', 'Lawyer verified'].map(lbl => (
-                  <span key={lbl} className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-brand-600" />{lbl}</span>
+            </div>
+            <div className="rounded-[2rem] border border-indigo-100 bg-white/90 p-6 shadow-[0_30px_90px_rgba(26,35,126,0.12)] sm:p-8">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">LegalEase Explorer</p>
+                  <h2 className="mt-2 text-2xl font-semibold text-slate-950">{copy.catalogTitle}</h2>
+                </div>
+                <FileSearch className="h-8 w-8 shrink-0 text-indigo-800" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{copy.catalogText}</p>
+              <a href="#explore-documents" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-indigo-800 hover:underline">{copy.browse}<ArrowRight className="h-4 w-4" /></a>
+              <div className="mt-6 grid grid-cols-3 gap-2 text-center">
+                {[
+                  [isHindi ? '10+' : '10+', isHindi ? 'दस्तावेज़ प्रकार' : 'document paths'],
+                  [isHindi ? '3' : '3', isHindi ? 'श्रेणियाँ' : 'categories'],
+                  [isHindi ? '0' : '0', isHindi ? 'प्रीव्यू से पहले लॉगिन' : 'logins before preview'],
+                ].map(([value, label]) => (
+                  <div key={label} className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xl font-bold text-indigo-900">{value}</p>
+                    <p className="mt-1 text-[11px] leading-4 text-slate-600">{label}</p>
+                  </div>
                 ))}
-              </div>
-            </div>
-            <div className="relative hidden lg:block">
-              <div className="absolute -inset-6 bg-brand-50 rounded-3xl -z-10" />
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-soft-lg overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-100 px-4 py-2.5 flex items-center gap-3">
-                  <div className="flex gap-1.5">{[0, 1, 2].map(i => <div key={i} className="h-2.5 w-2.5 rounded-full bg-slate-300" />)}</div>
-                  <span className="mx-auto text-xs text-slate-400">legalease.in/create</span>
-                  <div className="w-14" />
-                </div>
-                <div className="border-b border-slate-100 px-5 py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-md bg-brand-600 flex items-center justify-center"><Scale className="h-3 w-3 text-white" /></div>
-                    <span className="text-sm font-semibold">LegalEase</span>
-                  </div>
-                  <div className="h-7 w-7 rounded-full bg-brand-100 flex items-center justify-center text-xs font-semibold text-brand-700">A</div>
-                </div>
-                <div className="border-b border-slate-100 px-5 py-3 flex items-center gap-1">
-                  {(['Details', 'Review', 'Generate'] as const).map((s, i) => (
-                    <div key={s} className="flex items-center gap-1">
-                      <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${i === 0 ? 'bg-brand-600 text-white' : 'text-slate-400'}`}>{i + 1} {s}</div>
-                      {i < 2 && <div className="w-4 h-px bg-slate-200" />}
-                    </div>
-                  ))}
-                </div>
-                <div className="p-5 space-y-3">
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 mb-1">Document Type</div>
-                    <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-                      <span className="flex items-center gap-2"><FileCheck className="h-4 w-4 text-brand-600" />Legal Notice</span>
-                      <ChevronDown className="h-4 w-4 text-slate-400" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[['Sender', 'Rahul Sharma'], ['Recipient', 'M/s ABC Ltd.']].map(([lbl, val]) => (
-                      <div key={lbl}><div className="text-xs text-slate-500 mb-1">{lbl}</div><div className="rounded-xl border border-slate-200 px-3 py-2 text-sm">{val}</div></div>
-                    ))}
-                  </div>
-                  <div className="rounded-xl border border-brand-400 ring-2 ring-brand-100 px-3 py-2.5 text-sm">Non-payment of dues</div>
-                  <div className="flex gap-2 rounded-xl bg-brand-50 border border-brand-100 px-3 py-2.5">
-                    <Sparkles className="h-4 w-4 text-brand-600 shrink-0" /><span className="text-xs text-brand-700">AI will structure your draft using standard legal clauses.</span>
-                  </div>
-                </div>
-                <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 flex items-center justify-between">
-                  <span className="text-xs text-slate-500">Step 1 of 3</span>
-                  <button className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition-colors">Continue →</button>
-                </div>
-              </div>
-              <div className="absolute -bottom-4 -left-6 rounded-xl bg-white border border-slate-200 shadow-soft px-3 py-2 flex items-center gap-2 text-xs font-medium text-slate-700">
-                <CheckCircle2 className="h-4 w-4 text-green-500" />Lawyer verified
-              </div>
-              <div className="absolute -top-4 -right-6 rounded-xl bg-white border border-slate-200 shadow-soft px-3 py-2 flex items-center gap-2 text-xs font-medium text-slate-700">
-                <ShieldCheck className="h-4 w-4 text-brand-600" />Secure workflow
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── TRUST ── */}
-      <section id="trust" className="bg-brand-50 border-y border-brand-100">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14">
-          <div className="grid sm:grid-cols-3 gap-8">
-            {TRUST_CARDS.map(c => (
-              <div key={c.title} className="flex gap-4">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-600"><c.icon className="h-5 w-5" /></div>
-                <div><h3 className="font-semibold text-slate-900">{c.title}</h3><p className="mt-1 text-sm text-slate-600 leading-relaxed">{c.text}</p></div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── DOCUMENTS ── */}
-      <section id="documents" className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 lg:py-20">
-          <div className="mb-10">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">Documents</p>
-            <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">Trusted drafts for common legal needs</h2>
-            <p className="mt-3 text-slate-600 max-w-xl">Choose the document you need and begin with a guided draft, then send it for lawyer review.</p>
-          </div>
-          <div className="grid lg:grid-cols-3 gap-5">
-            {DOCUMENTS.map((doc, i) => (
-              <div key={doc.title} className={`lp-card rounded-2xl border bg-white p-6 flex flex-col ${i === 1 ? 'border-brand-300 ring-1 ring-brand-100' : 'border-slate-200'}`}>
-                <div className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${i === 1 ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600'}`}>
-                  <doc.icon className="h-5 w-5" />
-                </div>
-                {i === 1 && <span className="text-xs font-semibold text-brand-600 mb-1">Most requested</span>}
-                <h3 className="text-lg font-semibold text-slate-900 mb-2">{doc.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed flex-1">{doc.description}</p>
-                <Button className="mt-6" variant={i === 1 ? 'primary' : 'secondary'} size="md" onClick={() => handleCreate(doc.type)}>{doc.cta}</Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── HOW IT WORKS ── */}
-      <section id="how-it-works" className="bg-brand-50 border-y border-brand-100">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 lg:py-20">
-          <div className="text-center mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">How it works</p>
-            <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">From intake to delivery in five steps</h2>
-            <p className="mt-3 text-slate-600 max-w-xl mx-auto">A clear workflow that keeps your document moving forward with full transparency.</p>
-          </div>
-          <div className="relative">
-            <div className="hidden lg:block absolute top-5 left-[calc(10%+24px)] right-[calc(10%+24px)] h-px bg-slate-200 z-0" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
-              {WORKFLOW_STEPS.map((step, i) => (
-                <div key={step.title} className="relative z-10 flex flex-col items-center text-center">
-                  <div className={`h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold border-2 bg-white ${i === 0 ? 'border-brand-600 text-brand-600' : 'border-slate-300 text-slate-400'}`}>
-                    {String(i + 1).padStart(2, '0')}
-                  </div>
-                  <step.icon className={`h-5 w-5 mt-5 mb-3 ${i === 0 ? 'text-brand-600' : 'text-slate-400'}`} />
-                  <h3 className="font-semibold text-slate-900 text-sm">{step.title}</h3>
-                  <p className="mt-2 text-xs text-slate-500 leading-relaxed">{step.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── WHY LEGALEASE ── */}
-      <section id="why" className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 lg:py-20">
-          <div className="mb-10">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">Why LegalEase</p>
-            <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">Built for clarity and control</h2>
-            <p className="mt-3 text-slate-600 max-w-xl">Guided forms, autosave, lawyer verification, and tracking keep everything on one secure platform.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {WHY_ITEMS.map((item, i) => {
-              const wide = (i === 0 || i === 3 || i === 4) ? 'lg:col-span-2' : 'lg:col-span-1';
-              return (
-                <div key={item.title} className={`lp-card rounded-2xl border border-slate-200 bg-white p-6 ${wide}`}>
-                  <div className="h-9 w-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><item.icon className="h-5 w-5" /></div>
-                  <h3 className="font-semibold text-slate-900 mb-2">{item.title}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">{item.text}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── PRICING ── */}
-      <section id="pricing" className="bg-brand-50 border-y border-brand-100">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 lg:py-20">
-          <div className="text-center mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">Pricing</p>
-            <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">Simple per-document pricing</h2>
-            <p className="mt-3 text-slate-600 max-w-xl mx-auto">Pay once for the document you need. No subscriptions.</p>
-          </div>
-          <div className="grid lg:grid-cols-3 gap-5 max-w-4xl mx-auto">
-            {PRICING.map(plan => (
-              <div key={plan.name} className={`relative rounded-2xl border p-7 bg-white flex flex-col ${plan.popular ? 'border-brand-500 ring-2 ring-brand-100 shadow-soft-lg' : 'border-slate-200 shadow-card'}`}>
-                {plan.popular && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white">Most popular</span>}
-                <h3 className="text-xl font-semibold text-slate-900">{plan.name}</h3>
-                <p className="mt-1 text-sm text-slate-500">{plan.description}</p>
-                <div className="mt-5 flex items-end gap-1">
-                  <span className="text-3xl font-bold text-slate-900">₹{plan.price}</span>
-                  <span className="text-sm text-slate-500 mb-0.5">/ document</span>
-                </div>
-                <ul className="mt-5 space-y-2.5 flex-1">
-                  {plan.features.map(f => (
-                    <li key={f} className="flex items-center gap-2.5 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />{f}</li>
-                  ))}
-                </ul>
-                <Button className="mt-6 w-full" variant={plan.popular ? 'primary' : 'secondary'} size="lg" onClick={onGetStarted}>{plan.cta}</Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ── */}
-      <section id="faq" className="bg-white">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6 py-16 lg:py-20">
-          <div className="text-center mb-10">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">FAQ</p>
-            <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">Frequently asked questions</h2>
-          </div>
-          <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden">
-            {FAQ.map((item, i) => (
-              <div key={item.question}>
-                <button
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className={`w-full flex items-center justify-between gap-4 px-6 py-5 text-left transition-colors ${openFaq === i ? 'bg-brand-50' : 'bg-white hover:bg-slate-50'}`}
-                  aria-expanded={openFaq === i}
-                >
-                  <span className="font-medium text-slate-900">{item.question}</span>
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${openFaq === i ? 'rotate-180' : ''}`} />
-                </button>
-                {openFaq === i && (
-                  <div className="px-6 pb-5 text-sm text-slate-600 leading-relaxed bg-brand-50">{item.answer}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── LAWYERS ── */}
-      {lawyers.length > 0 && (
-        <section className="bg-brand-50 border-y border-brand-100">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16">
-            <div className="text-center mb-10">
-              <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">Verified lawyers</p>
-              <h2 className="font-law text-3xl lg:text-4xl font-bold text-slate-900">Trusted advocates for your documents</h2>
-              <p className="mt-3 text-slate-600 max-w-xl mx-auto">Experienced lawyers support review and final verification for your document workflow.</p>
-            </div>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-              <div className="flex gap-5 transition-transform duration-500" style={{ transform: `translateX(calc(-${lawyerIndex}*(33.333% + 1.25rem)))` }}>
-                {lawyerCards.map(lawyer => (
-                  <article key={lawyer.id} className="min-w-full md:min-w-[calc(33.333%-1rem)] flex-1 p-6">
-                    <div className="flex items-center gap-4">
-                      <img
-                        src={lawyer.profile_photo_url ? `${import.meta.env.VITE_API_URL || 'http://localhost:4000'}${lawyer.profile_photo_url}` : 'https://placehold.co/72x72?text=Adv'}
-                        className="h-16 w-14 rounded-xl object-cover border border-slate-200"
-                        alt={lawyer.full_name}
-                      />
-                      <div>
-                        <h3 className="text-lg font-bold text-brand-900">{lawyer.full_name}</h3>
-                        <p className="text-sm text-slate-500 mt-0.5">{lawyer.location}</p>
-                      </div>
-                    </div>
-                    <div className="mt-5 space-y-1.5 text-sm text-slate-600">
-                      <p><span className="font-medium text-slate-800">Experience:</span> {lawyer.experience}</p>
-                      <p><span className="font-medium text-slate-800">Court:</span> {lawyer.firm_name || lawyer.bar_council_id || 'District / Civil Court'}</p>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {lawyer.practiceAreas.map(area => (
-                        <span key={area} className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs text-brand-700">{area}</span>
-                      ))}
-                    </div>
-                  </article>
-                ))}
-              </div>
-              <div className="border-t border-slate-100 flex justify-center gap-3 px-4 py-4">
-                <button onClick={() => setLawyerIndex(p => Math.max(0, p - 1))} disabled={lawyerIndex === 0} className="rounded-full border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors">
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button onClick={() => setLawyerIndex(p => Math.min(Math.max(0, lawyerCards.length - 3), p + 1))} disabled={lawyerIndex >= Math.max(0, lawyerCards.length - 3)} className="rounded-full border border-brand-200 bg-brand-600 p-2.5 text-white hover:bg-brand-700 disabled:opacity-40 transition-colors">
-                  <ChevronRight className="h-4 w-4" />
-                </button>
               </div>
             </div>
           </div>
         </section>
-      )}
 
-      {/* ── CTA ── */}
-      <section className="bg-brand-700">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 py-20 text-center">
-          <h2 className="font-law text-3xl lg:text-4xl font-bold text-white">Ready to simplify your legal documents?</h2>
-          <p className="mt-4 text-lg text-brand-200 max-w-xl mx-auto">Create your first document in minutes. Guided, verified, and delivered.</p>
-          <div className="mt-8 flex flex-wrap gap-4 justify-center">
-            <Button size="lg" className="inline-flex items-center gap-2 h-11 px-6 rounded-xl border border-brand-500 text-sm font-semibold text-white hover:bg-brand-600 transition-colors" onClick={() => handleCreate('legal_notice')}>Get started free</Button>
-            <a href="#how-it-works" className="inline-flex items-center gap-2 h-11 px-6 rounded-xl border border-brand-500 text-sm font-semibold text-white hover:bg-brand-600 transition-colors">
-              See how it works <ArrowRight className="h-4 w-4" />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FOOTER ── */}
-      <footer className="bg-slate-950 text-slate-400">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 flex flex-col md:flex-row gap-6 md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="h-6 w-6 rounded-md bg-brand-600 flex items-center justify-center"><Scale className="h-3 w-3 text-white" /></div>
-              <span className="text-sm font-semibold text-white">LegalEase</span>
+        <section id="explore-documents" className="scroll-mt-24 mx-auto max-w-7xl px-5 py-16 sm:px-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.browse}</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.catalogTitle}</h2>
+              <p className="mt-3 max-w-2xl leading-7 text-slate-600">{copy.catalogText}</p>
             </div>
-            <p className="text-sm">Legal documents made simple.</p>
+            <label className="relative block w-full md:max-w-xs">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.searchPlaceholder} className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-700 focus:ring-2 focus:ring-indigo-100" />
+            </label>
           </div>
-          <div className="flex flex-wrap gap-6 text-sm">
-            <a href="#faq" className="hover:text-white transition-colors">FAQ</a>
-            <a href="#how-it-works" className="hover:text-white transition-colors">Workflow</a>
-            <a href="#pricing" className="hover:text-white transition-colors">Pricing</a>
-            <span>© {new Date().getFullYear()} LegalEase</span>
+          <div className="mt-8 flex flex-wrap gap-2 border-b border-slate-200" role="tablist" aria-label={copy.browse}>
+            {([
+              ['notices', isHindi ? 'कानूनी नोटिस' : 'Legal Notices'],
+              ['agreements', isHindi ? 'समझौते' : 'Agreements'],
+              ['affidavits', isHindi ? 'शपथपत्र' : 'Affidavits'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`border-b-2 px-4 py-3 text-sm font-semibold ${activeTab === id ? 'border-indigo-800 text-indigo-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {visibleItems.length ? (
+            <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {visibleItems.map((item) => (
+                <article key={item.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-lg font-semibold leading-6 text-slate-950">{item.title[isHindi ? 'hi' : 'en']}</h3>
+                    <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">{item.duration}</span>
+                  </div>
+                  <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{copy.includes}</p>
+                  <ul className="mt-2 flex-1 space-y-2 text-sm text-slate-700">
+                    {item.inclusions[isHindi ? 'hi' : 'en'].map((inclusion) => (
+                      <li key={inclusion} className="flex gap-2"><span className="text-emerald-700">✓</span><span>{inclusion}</span></li>
+                    ))}
+                  </ul>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => showSample(item.type === 'rent_agreement' ? 'agreement' : 'notice')} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-700 hover:text-indigo-800">{copy.viewSample}</button>
+                    <button type="button" onClick={() => onCreateDocument(item.type, item.subtype)} className="flex-1 rounded-lg bg-indigo-800 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-900">{copy.createPreview}</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : <p className="mt-8 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">{copy.noResults}</p>}
+        </section>
+
+        <section id="sample-court-format" className="scroll-mt-24 border-y border-slate-200 bg-white">
+          <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.navSample}</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.sampleTitle}</h2>
+              <p className="mt-3 leading-7 text-slate-600">{copy.sampleText}</p>
+              <div className="mt-6 inline-flex rounded-full border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label={copy.navSample}>
+                <button type="button" role="tab" aria-selected={sampleTab === 'notice'} onClick={() => setSampleTab('notice')} className={`rounded-full px-4 py-2 text-sm font-semibold ${sampleTab === 'notice' ? 'bg-indigo-800 text-white' : 'text-slate-600'}`}>{copy.notice}</button>
+                <button type="button" role="tab" aria-selected={sampleTab === 'agreement'} onClick={() => setSampleTab('agreement')} className={`rounded-full px-4 py-2 text-sm font-semibold ${sampleTab === 'agreement' ? 'bg-indigo-800 text-white' : 'text-slate-600'}`}>{copy.agreement}</button>
+              </div>
+            </div>
+            <div className="mt-8">
+              <div className="mb-4 flex items-center justify-center gap-2 text-xs font-semibold text-amber-800"><FileCheck2 className="h-4 w-4" />{copy.reviewOnly}</div>
+              <LegalPaperPreview html={sampleTab === 'notice' ? sampleNoticeHtml : sampleAgreementHtml} title={sampleTab === 'notice' ? copy.notice : copy.agreement} />
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.facilities}</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.facilities}</h2>
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {facilityItems.map(({ icon: Icon, title, body }) => (
+              <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5">
+                <Icon className="h-5 w-5 text-indigo-800" aria-hidden="true" />
+                <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="verified-advocates" className="scroll-mt-24 border-y border-indigo-100 bg-indigo-50/60">
+          <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.navAdvocates}</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.advocatesTitle}</h2>
+              <div className="mt-5 flex items-center gap-3">
+                <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${verificationMeta.tone}`}>
+                  {t(`landing.verificationStatus.${verificationStatus}`, { defaultValue: verificationMeta.label })}
+                </span>
+                {verificationStatus === 'VERIFIED' && <span className="text-sm text-slate-600">{isHindi ? 'सार्वजनिक अधिवक्ता सूची उपलब्ध है' : 'Public advocate listings are available'}</span>}
+              </div>
+              <p className="mt-4 leading-7 text-slate-700">{copy.verifiedDetail}</p>
+              <div className="mt-6 rounded-2xl border border-indigo-100 bg-white p-5">
+                <div className="flex items-center gap-2 font-semibold text-slate-900"><LockKeyhole className="h-4 w-4 text-indigo-800" />{copy.privacyTitle}</div>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{copy.privacyText}</p>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h3 className="mb-5 text-lg font-semibold text-slate-900">{isHindi ? 'भरोसे के संकेत' : 'Trust at every step'}</h3>
+              <TrustSignals verificationStatus={verificationStatus} />
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="scroll-mt-24 border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.navHow}</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.howTitle}</h2>
+              <p className="mt-3 text-slate-600">{t('landing.journeySubtitle')}</p>
+            </div>
+            <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+              {[1, 2, 3].map((step) => (
+                <li key={step} className="border-t border-slate-200 pt-5">
+                  <span className="text-sm font-semibold text-indigo-800">0{step}</span>
+                  <h3 className="mt-3 text-lg font-semibold text-slate-900">{t(`landing.journeyStep${['One', 'Two', 'Three'][step - 1]}Title`)}</h3>
+                  <p className="mt-2 leading-7 text-slate-600">{t(`landing.journeyStep${['One', 'Two', 'Three'][step - 1]}Text`)}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-8 text-xs leading-5 text-slate-500">{t('landing.journeyFinePrint')} {copy.platformNote}</p>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-5xl px-5 py-16 sm:px-8">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">{copy.faqTitle}</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{copy.faqTitle}</h2>
+          </div>
+          <div className="mt-8 space-y-3">
+            {faqs.map(([question, answer]) => (
+              <details key={question} className="group rounded-xl border border-slate-200 bg-white p-5">
+                <summary className="cursor-pointer list-none pr-6 font-semibold text-slate-900 marker:hidden">{question}</summary>
+                <p className="mt-3 text-sm leading-7 text-slate-600">{answer}</p>
+              </details>
+            ))}
+          </div>
+          <div className="mt-10 text-center">
+            <button type="button" onClick={onGetStarted} className="inline-flex items-center gap-2 rounded-full bg-indigo-800 px-6 py-3.5 text-sm font-semibold text-white hover:bg-indigo-900">{copy.start}<ArrowRight className="h-4 w-4" /></button>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-7 text-sm text-slate-500 sm:px-8">
+          <span>{t('landing.footer')}</span>
+          <div className="flex items-center gap-4">
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${verificationMeta.tone}`}>
+              {t(`landing.verificationStatus.${verificationStatus}`, { defaultValue: verificationMeta.label })}
+            </span>
+            {onOpenAdmin && <button type="button" onClick={onOpenAdmin} className="text-xs hover:text-slate-900">{t('nav.admin')}</button>}
           </div>
         </div>
       </footer>
     </div>
   );
 }
-

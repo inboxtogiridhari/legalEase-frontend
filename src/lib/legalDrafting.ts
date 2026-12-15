@@ -8,7 +8,8 @@ const DRAFTING_PROMPT = [
   'Formats and legal requirements vary by document purpose, state, court and receiving authority. Do not claim universal filing validity.',
   'Never invent facts, dates, amounts, legal provisions, interest rates, deadlines, advocate details, signatures, seals, notarisation, stamp duty or registration. Use [To be completed] where required information is missing. Do not state that a document has been sworn, signed, served or registered unless the input confirms it.',
   'Return only valid HTML with inline CSS, no markdown or conversational text. Use A4 paper, Times New Roman, 12pt body text, 1.5 line spacing, black text, justified paragraphs and numbered factual paragraphs where appropriate.',
-  'For a legal notice, use a formal letter structure with place/date, recipient, subject, factual paragraphs, the client-provided demand and an appropriate signature block. A legal notice is correspondence, not a court pleading: do not add a court cause title, witnesses, official seal or invented advocate details.',
+  'For a legal notice, use formal Indian legal correspondence on A4 with the service line REGISTERED A.D. / SPEED POST / EMAIL, the heading LEGAL NOTICE, date, separate TO and FROM party blocks, subject, numbered facts, a cause-of-action section, numbered relief/demands, the supplied reply timeline and a sender/advocate signature block. A legal notice is correspondence, not a court pleading: do not add a court cause title, witnesses, official seal or invented advocate details.',
+  'Use only the supplied notice date and timeline. If either is missing or any required party, address, fact, cause of action or demand is missing, show [To be completed] and do not invent a substitute.',
   'For a rent agreement, use an agreement structure with the parties, property, term, rent, deposit and only the terms supplied by the user. Do not assume an 11-month term or that one tenancy/licence label or stamp-duty rule applies throughout India.',
   'For an affidavit, use an affidavit heading, deponent details, numbered statements, verification, place/date and signature/attestation spaces. Name a court, notary or other attesting authority only when supplied; leave missing execution details as placeholders.',
   'Keep each document type distinct. Do not add legal provisions unless supplied in the input or clearly necessary and verified; otherwise leave them out for advocate review.',
@@ -36,6 +37,8 @@ function extractText(response: ChatResponse): string {
  */
 function mapLegalNoticeData(formData: any): Record<string, string> {
   const safe = (val: any) => val && String(val).trim() !== '' ? String(val) : '[________]';
+  const noticeDate = safe(formData.noticeDate);
+  const parsedDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(noticeDate);
   const noticeType = formData.noticeType || 'General Legal Notice';
   
   let dynamicHeader = 'LEGAL NOTICE';
@@ -48,7 +51,7 @@ function mapLegalNoticeData(formData: any): Record<string, string> {
   }
 
   return {
-    noticeDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
+    noticeDate: parsedDate ? `${parsedDate[3]}/${parsedDate[2]}/${parsedDate[1]}` : noticeDate,
     place: safe(formData.place || '[Place]'),
     recipientName: safe(formData.recipientName),
     recipientAddress: safe(formData.recipientAddress),
@@ -56,6 +59,7 @@ function mapLegalNoticeData(formData: any): Record<string, string> {
     clientName: safe(formData.senderName),
     dynamicHeader,
     detailedFacts: safe(formData.description),
+    causeOfAction: safe(formData.causeOfAction || formData.cause_of_action),
     legalDemands: safe(formData.demands),
     lawyerName: '[Advocate Name]', 
     witness1: safe(formData.witness1 || '[Witness 1 Name]'),

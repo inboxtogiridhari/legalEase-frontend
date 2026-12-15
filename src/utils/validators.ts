@@ -73,6 +73,43 @@ export interface ValidationError {
   message: string;
 }
 
+const PLACEHOLDER_VALUES = new Set([
+  'client',
+  'noticee',
+  'our client',
+  'advocate',
+  'address as available on record',
+  'address to be inserted',
+  'address pending',
+  'to be completed',
+  'to be inserted',
+  'to be specified',
+  'unknown',
+  'n/a',
+  'na',
+  'demand-cum-legal notice',
+  'legal notice',
+]);
+
+export function isPlaceholderText(value: unknown): boolean {
+  const text = String(value ?? '').trim().toLowerCase();
+  return !text
+    || /\[[^\]]+\]/.test(text)
+    || /^_{3,}$/.test(text)
+    || PLACEHOLDER_VALUES.has(text)
+    || /\[[^\]]+\]/.test(text)
+    || /^(?:to be completed|to be inserted|to be specified|insert here)\b/.test(text);
+}
+
+function isValidIsoDate(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 export function validateField(key: string, label: string, value: unknown, rules?: { required?: boolean; type?: string }): string | null {
   const strVal = String(value || '').trim();
   if (rules?.required && !validateRequired(value)) {
@@ -112,85 +149,91 @@ export function validateField(key: string, label: string, value: unknown, rules?
 
 export function validateLegalNoticeFields(formData: Record<string, unknown>, noticeType: string): ValidationError[] {
   const errors: ValidationError[] = [];
-  const fields: Record<string, { label: string; required?: boolean; type?: string }> = {
-    senderName: { label: 'Sender name', required: true },
-    senderAddress: { label: 'Sender address', required: true },
-    recipientName: { label: 'Recipient name', required: true },
-    recipientAddress: { label: 'Recipient address', required: true },
-    subject: { label: 'Subject', required: true },
-    description: { label: 'Description', required: true },
-    demands: { label: 'Demands', required: true },
-    timeline: { label: 'Timeline', required: true },
-  };
+  const fields: Array<{ key: string; label: string; aliases?: string[]; address?: boolean; date?: boolean }> = [
+    { key: 'senderName', label: 'Sender name', aliases: ['landlordName', 'clientName'] },
+    { key: 'senderAddress', label: 'Sender address', aliases: ['landlordAddress', 'clientAddress'], address: true },
+    { key: 'recipientName', label: 'Recipient name', aliases: ['tenantName', 'licenseeName', 'oppositePartyName', 'noticeeName', 'employerName'] },
+    { key: 'recipientAddress', label: 'Recipient address', aliases: ['tenantAddress', 'licenseeAddress', 'oppositePartyAddress', 'noticeeAddress', 'employerAddress'], address: true },
+    { key: 'subject', label: 'Notice subject', aliases: ['reason'] },
+    { key: 'noticeDate', label: 'Notice date', date: true },
+    { key: 'description', label: 'Core facts', aliases: ['facts', 'underlyingLiability', 'evictionGround', 'breachDescription'] },
+    { key: 'causeOfAction', label: 'Cause of action', aliases: ['cause_of_action'] },
+    { key: 'demands', label: 'Relief sought', aliases: ['requestedAction', 'reliefSought'] },
+    { key: 'timeline', label: 'Reply timeline', aliases: ['compliancePeriod'] },
+  ];
 
   if (noticeType === 'cheque_bounce') {
-    Object.assign(fields, {
-      chequeNumber: { label: 'Cheque number', required: true },
-      chequeDate: { label: 'Cheque date', required: true },
-      chequeAmount: { label: 'Cheque amount', required: true },
-      bankName: { label: 'Bank name', required: true },
-      branch: { label: 'Branch', required: true },
-      presentationDate: { label: 'Presentation date', required: true },
-      dishonourDate: { label: 'Dishonour date', required: true },
-      dishonourReason: { label: 'Dishonour reason', required: true },
-      returnMemoDate: { label: 'Return memo date', required: true },
-      bankInformationReceivedDate: { label: 'Date bank informed the client', required: true },
-      noticeDate: { label: 'Notice date', required: true },
-      underlyingLiability: { label: 'Underlying liability', required: true },
-    });
+    fields.push(
+      { key: 'chequeNumber', label: 'Cheque number' },
+      { key: 'chequeDate', label: 'Cheque date', date: true },
+      { key: 'chequeAmount', label: 'Cheque amount' },
+      { key: 'bankName', label: 'Bank name' },
+      { key: 'branch', label: 'Bank branch' },
+      { key: 'presentationDate', label: 'Presentation date', date: true },
+      { key: 'dishonourDate', label: 'Dishonour date', date: true },
+      { key: 'dishonourReason', label: 'Dishonour reason' },
+      { key: 'returnMemoDate', label: 'Return memo date', date: true },
+      { key: 'bankInformationReceivedDate', label: 'Date bank informed the client', date: true },
+    );
   }
-
   if (noticeType === 'tenant_eviction') {
-    Object.assign(fields, {
-      landlordName: { label: 'Landlord name', required: true },
-      tenantName: { label: 'Tenant name', required: true },
-      propertyAddress: { label: 'Property address', required: true },
-      tenancyAgreementDate: { label: 'Tenancy agreement date', required: true },
-      rentAmount: { label: 'Rent amount', required: true },
-      arrears: { label: 'Arrears amount', required: true },
-      evictionGround: { label: 'Eviction ground', required: true },
-      requiredPossessionDate: { label: 'Required possession date', required: true },
-    });
+    fields.push(
+      { key: 'propertyAddress', label: 'Property address', address: true },
+      { key: 'tenancyAgreementDate', label: 'Tenancy agreement date', date: true },
+      { key: 'rentAmount', label: 'Rent amount' },
+      { key: 'arrears', label: 'Arrears amount' },
+      { key: 'evictionGround', label: 'Eviction ground' },
+      { key: 'requiredPossessionDate', label: 'Required possession date', date: true },
+    );
   }
-
   if (noticeType === 'money_recovery') {
-    Object.assign(fields, {
-      transactionDate: { label: 'Transaction date', required: true },
-      transactionType: { label: 'Transaction type', required: true },
-      principalAmount: { label: 'Principal amount', required: true },
-      totalOutstanding: { label: 'Total outstanding', required: true },
-      dueDate: { label: 'Due date', required: true },
-    });
+    fields.push(
+      { key: 'transactionDate', label: 'Transaction date', date: true },
+      { key: 'transactionType', label: 'Transaction type' },
+      { key: 'principalAmount', label: 'Principal amount' },
+      { key: 'totalOutstanding', label: 'Total outstanding' },
+      { key: 'dueDate', label: 'Due date', date: true },
+    );
   }
-
   if (noticeType === 'divorce_family') {
-    Object.assign(fields, {
-      spouseName: { label: 'Spouse name', required: true },
-      marriageDate: { label: 'Marriage date', required: true },
-      marriagePlace: { label: 'Marriage place', required: true },
-      matrimonialResidence: { label: 'Matrimonial residence', required: true },
-    });
+    fields.push(
+      { key: 'spouseName', label: 'Spouse name' },
+      { key: 'marriageDate', label: 'Marriage date', date: true },
+      { key: 'marriagePlace', label: 'Marriage place' },
+      { key: 'matrimonialResidence', label: 'Matrimonial residence', address: true },
+    );
   }
-
   if (noticeType === 'employment_dispute') {
-    Object.assign(fields, {
-      employeeName: { label: 'Employee name', required: true },
-      employerName: { label: 'Employer name', required: true },
-      designation: { label: 'Designation', required: true },
-      disputeType: { label: 'Dispute type', required: true },
-      employmentStartDate: { label: 'Employment start date', required: true },
-    });
+    fields.push(
+      { key: 'employeeName', label: 'Employee name' },
+      { key: 'employerName', label: 'Employer name' },
+      { key: 'designation', label: 'Designation' },
+      { key: 'disputeType', label: 'Dispute type' },
+      { key: 'employmentStartDate', label: 'Employment start date', date: true },
+    );
   }
 
-  for (const [key, rule] of Object.entries(fields)) {
-    const err = validateField(key, rule.label, formData[key], rule);
-    if (err) errors.push({ field: key, message: err });
+  for (const rule of fields) {
+    const keys = [rule.key, ...(rule.aliases || [])];
+    const values = keys.map((key) => formData[key]);
+    const value = values.find((candidate) => !isPlaceholderText(candidate))
+      ?? values.find((candidate) => candidate !== undefined && candidate !== null);
+    if (isPlaceholderText(value)) {
+      errors.push({ field: rule.key, message: `${rule.label} is required and cannot be placeholder text.` });
+    } else if (rule.address && String(value).trim().length < 8) {
+      errors.push({ field: rule.key, message: `${rule.label} must include a complete address.` });
+    } else if (rule.date && !isValidIsoDate(value)) {
+      errors.push({ field: rule.key, message: `${rule.label} must be a valid date.` });
+    }
   }
 
   return errors;
 }
 
 export function validateChequeBounceTimeline(formData: Record<string, unknown>): string | null {
+  if (!/\b15\s*days?\b/i.test(String(formData.timeline || ''))) {
+    return 'Cheque-bounce notices must state the statutory 15-day reply period.';
+  }
   const parseDate = (value: unknown) => {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
     const [year, month, day] = value.split('-').map(Number);
@@ -205,7 +248,7 @@ export function validateChequeBounceTimeline(formData: Record<string, unknown>):
   const bankInformationReceivedDate = parseDate(formData.bankInformationReceivedDate);
   const noticeDate = parseDate(formData.noticeDate);
 
-  if ([chequeDate, presentationDate, dishonourDate, returnMemoDate, bankInformationReceivedDate, noticeDate].some((date) => !date)) {
+  if (!chequeDate || !presentationDate || !dishonourDate || !returnMemoDate || !bankInformationReceivedDate || !noticeDate) {
     return null;
   }
   if (chequeDate > presentationDate) {

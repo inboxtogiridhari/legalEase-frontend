@@ -18,7 +18,10 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
     <div className="space-y-6">
       {currentStep === 1 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Landlord Details</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.landlordDetails')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.landlordName')}</label>
             <input
@@ -28,6 +31,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.senderName')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.landlordAddress')}</label>
@@ -38,13 +42,17 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.senderAddress')}</p>
           </div>
         </>
       )}
 
       {currentStep === 2 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Tenant Details</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.tenantDetails')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.tenantName')}</label>
             <input
@@ -54,6 +62,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.recipientName')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.tenantAddress')}</label>
@@ -64,13 +73,17 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.recipientAddress')}</p>
           </div>
         </>
       )}
 
       {currentStep === 3 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Property Details</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.propertyDetails')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.propertyAddress')}</label>
             <textarea
@@ -80,6 +93,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHint')}</p>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
@@ -91,6 +105,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg"
                 required
               />
+              <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.rentAmount')}</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.securityDeposit')}</label>
@@ -101,6 +116,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg"
                 required
               />
+              <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHint')}</p>
             </div>
           </div>
         </>
@@ -108,17 +124,21 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
 
       {currentStep === 4 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Agreement Terms</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.agreementTerms')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.leasePeriod')}</label>
             <input
               type="text"
               value={data.leasePeriod}
               onChange={(e) => updateField('leasePeriod', e.target.value)}
-              placeholder="Enter the agreed term"
+              placeholder={t('forms.fieldHints.leasePeriod')}
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.leasePeriod')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.startDate')}</label>
@@ -129,6 +149,7 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.startDate')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('rent.specialTerms')}</label>
@@ -136,10 +157,11 @@ export default function RentAgreementForm({ data, onChange, currentStep }: RentA
               value={data.specialTerms}
               onChange={(e) => updateField('specialTerms', e.target.value)}
               rows={4}
-              placeholder="Add any special terms or clauses..."
+              placeholder={t('forms.fieldHint')}
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHint')}</p>
           </div>
         </>
       )}

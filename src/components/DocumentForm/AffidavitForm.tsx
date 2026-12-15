@@ -18,7 +18,10 @@ export default function AffidavitForm({ data, onChange, currentStep }: Affidavit
     <div className="space-y-6">
       {currentStep === 1 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Deponent Details</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.deponentDetails')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('affidavit.deponentName')}</label>
             <input
@@ -28,6 +31,7 @@ export default function AffidavitForm({ data, onChange, currentStep }: Affidavit
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.deponentName')}</p>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
@@ -66,7 +70,10 @@ export default function AffidavitForm({ data, onChange, currentStep }: Affidavit
 
       {currentStep === 2 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Affidavit Facts</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.affidavitFacts')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('affidavit.purpose')}</label>
             <input
@@ -76,6 +83,7 @@ export default function AffidavitForm({ data, onChange, currentStep }: Affidavit
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHint')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('affidavit.facts')}</label>
@@ -86,23 +94,28 @@ export default function AffidavitForm({ data, onChange, currentStep }: Affidavit
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.facts')}</p>
           </div>
         </>
       )}
 
       {currentStep === 3 && (
         <>
-          <h3 className="text-xl font-semibold text-slate-900">Verification Statement</h3>
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900">{t('forms.verificationStatement')}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{t('forms.stepDescription')}</p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">{t('affidavit.verification')}</label>
             <textarea
               value={data.verification}
               onChange={(e) => updateField('verification', e.target.value)}
               rows={4}
-              placeholder="I hereby verify that the above statements are true..."
+              placeholder={t('forms.fieldHints.verification')}
               className="w-full px-4 py-2 border border-slate-300 rounded-lg"
               required
             />
+            <p className="mt-2 text-xs leading-5 text-slate-500">{t('forms.fieldHints.verification')}</p>
           </div>
         </>
       )}

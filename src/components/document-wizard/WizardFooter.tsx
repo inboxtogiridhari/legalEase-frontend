@@ -1,5 +1,5 @@
-import React from 'react';
 import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface WizardFooterProps {
   currentStep: number;
@@ -19,9 +19,11 @@ export function WizardFooter({
   onNext,
   onSubmit,
   isLoading,
-  nextLabel = 'Next',
-  submitLabel = 'Submit'
+  nextLabel,
+  submitLabel
 }: WizardFooterProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="px-8 py-6 bg-slate-50 border-t border-slate-200 flex items-center justify-between rounded-b-2xl">
       <button
@@ -31,7 +33,7 @@ export function WizardFooter({
         className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        Previous
+        {t('common.previous')}
       </button>
 
       {currentStep < totalSteps ? (
@@ -41,7 +43,7 @@ export function WizardFooter({
           disabled={isLoading}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1a237e] border border-transparent rounded-lg shadow-sm hover:bg-[#1a237e]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1a237e] transition-colors"
         >
-          {nextLabel}
+          {nextLabel || t('common.next')}
           <ArrowRight className="w-4 h-4" />
         </button>
       ) : (
@@ -59,7 +61,7 @@ export function WizardFooter({
           ) : (
             <Save className="w-4 h-4" />
           )}
-          {isLoading ? 'Processing...' : submitLabel}
+          {isLoading ? t('common.processing') : submitLabel || t('common.submit')}
         </button>
       )}
     </div>
